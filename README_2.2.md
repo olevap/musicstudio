@@ -19,3 +19,7 @@ Test locali: `sh tests/run.sh`.
 - Pagina "Studio musicale" con monitor attività che si aggiorna dal vivo: anello percentuale, 4 fasi, velocità live, media/picco, tempo rimanente e grafico brani/s.
 - Pagine Libreria (ricerca, brano in riproduzione evidenziato), Librerie offline, Strumenti Audio & ID3 a schede, Lettore.
 - Barra del lettore con tempo trascorso, barra di stato, icona dell'app.
+
+## 2.5 – Normalizzazione in stile Gemini
+- Pagina Normalizzazione a tutto schermo con la palette "Dark DSP" (azzurro e corallo) del codice Gemini: barra in alto con freccia indietro, schede File, Forma d'onda, Normalizzazione, Motore DSP, Misuratori, Ascolto e barra fissa Anteprima / Esporta.
+- Enhancer (+2 dB sopra 8 kHz) nel motore DSP; doppio passaggio anche in modalità picco e senza limitatore.

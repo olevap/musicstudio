@@ -80,7 +80,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    static final String VERSION = "2.4";
+    static final String VERSION = "2.5";
 
     // ---------- stato ----------
     static class Track { final Uri uri; final String name; Track(Uri u, String n) { uri = u; name = n; } }
@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
     boolean scanning = false;
 
     // ---------- palette del template ----------
-    int cDeep, cMain, cCard, cInput, cHover, cBorder, cText, cMuted, cAccent, cAccentSoft, cGood, cWarn, cBad;
+    int cDeep, cMain, cCard, cInput, cHover, cBorder, cText, cMuted, cAccent, cAccentSoft, cGood, cWarn, cBad, cOnAccent, cOrig, gA, gB;
+    boolean lightBars;
 
     void palette() {
         if (dark()) {
@@ -107,7 +108,24 @@ public class MainActivity extends Activity {
             cDeep = 0xffe2eeee; cMain = 0xfff0f7f7; cCard = Color.WHITE; cInput = 0xfff6faf9; cHover = 0xffe1f0ef;
             cBorder = 0xffcbdedd; cText = 0xff183536; cMuted = 0xff526e70; cAccent = 0xff087f83; cAccentSoft = 0x29087f83; cGood = 0xff16866b;
         }
-        cWarn = 0xffb57a18; cBad = 0xffd94343;
+        cWarn = 0xffb57a18; cBad = 0xffd94343; cOnAccent = Color.WHITE; cOrig = cMuted; gA = 0xff087f83; gB = 0xff29b9ad; lightBars = !dark();
+    }
+
+    /** Palette "Dark DSP" della schermata Gemini (pagina Normalizzazione). */
+    void dspPalette() {
+        cDeep = 0xff0e1318; cMain = 0xff0e1318; cCard = 0xff161d24; cInput = 0xff232d37; cHover = 0xff1f2933; cBorder = 0xff28333f;
+        cText = 0xfff0f4f8; cMuted = 0xff8b99a8; cAccent = 0xff29e7ff; cAccentSoft = 0x2629e7ff; cGood = 0xff4be3a8;
+        cWarn = 0xffffb547; cBad = 0xffff6b5b; cOnAccent = 0xff0e1318; cOrig = 0xffff6b5b; gA = 0xff0fb5d0; gB = 0xff29e7ff; lightBars = false;
+    }
+
+    @SuppressWarnings("deprecation")
+    void applyWindowColors() {
+        getWindow().setStatusBarColor(cDeep);
+        getWindow().setNavigationBarColor(cDeep);
+        View d = getWindow().getDecorView();
+        int f = d.getSystemUiVisibility();
+        f = lightBars ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        d.setSystemUiVisibility(f);
     }
 
     boolean dark() { return getSharedPreferences("audio", 0).getBoolean("dark", false); }
@@ -156,7 +174,7 @@ public class MainActivity extends Activity {
 
     /** style: 0 normale, 1 primario, 2 piatto (menu) */
     TextView button(String s, int style, Runnable r) {
-        TextView t = label(s, 14, style == 1 ? Color.WHITE : cText, style == 1);
+        TextView t = label(s, 14, style == 1 ? cOnAccent : cText, style == 1);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine();
         if (style == 2) {
@@ -243,7 +261,7 @@ public class MainActivity extends Activity {
             c.drawRoundRect(0, 0, getWidth(), getHeight(), r, r, p);
             if (value > 0) {
                 float w = Math.max(getHeight(), getWidth() * value);
-                p.setShader(new LinearGradient(0, 0, Math.max(1, w), 0, 0xff087f83, 0xff29b9ad, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, 0, Math.max(1, w), 0, gA, gB, Shader.TileMode.CLAMP));
                 c.drawRoundRect(0, 0, w, getHeight(), r, r, p);
             }
         }
@@ -362,8 +380,14 @@ public class MainActivity extends Activity {
 
     // ---------- interfaccia ----------
     void render() {
+        if (page.equals("normalizza")) dspPalette(); else palette();
+        applyWindowColors();
+        updateBack();
         root.removeAllViews();
-        mRing = null; libAdapter = null; trackName = null;
+        root.setBackgroundColor(cDeep);
+        mRing = null; libAdapter = null; trackName = null; now = null; timeText = null; seek = null; playBtn = null;
+        statusText = null; tabSub = null; normPreviewBtn = null; normExportBtn = null;
+        if (page.equals("normalizza")) { buildNormalizeScreen(); return; }
 
         // barra dei menu
         LinearLayout menubar = column();
@@ -491,7 +515,31 @@ public class MainActivity extends Activity {
         updateStatus();
     }
 
-    void show(String p) { page = p; render(); }
+    String prevPage = "players";
+    Object backCallback;
+    boolean backRegistered;
+
+    void show(String p) {
+        if (p.equals("normalizza") && !page.equals("normalizza")) prevPage = page;
+        if (prevPage.equals("normalizza")) prevPage = "players";
+        page = p;
+        render();
+    }
+
+    void updateBack() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return;
+        boolean want = page.equals("normalizza");
+        if (want == backRegistered) return;
+        if (backCallback == null) backCallback = (android.window.OnBackInvokedCallback) () -> show(prevPage);
+        if (want) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, (android.window.OnBackInvokedCallback) backCallback);
+        else getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
+        backRegistered = want;
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (page.equals("normalizza")) show(prevPage); else super.onBackPressed();
+    }
 
     View tab(String text, boolean active, Runnable r) {
         LinearLayout t = column();
@@ -529,7 +577,7 @@ public class MainActivity extends Activity {
     }
 
     TextView roundButton(String s, boolean primary, Runnable r) {
-        TextView t = label(s, primary ? 18 : 16, primary ? Color.WHITE : cText, true);
+        TextView t = label(s, primary ? 18 : 16, primary ? cOnAccent : cText, true);
         t.setGravity(Gravity.CENTER);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
@@ -907,7 +955,7 @@ public class MainActivity extends Activity {
     float normProgress;
     int normScroll;
     Bar normBar;
-    TextView normStatusView;
+    TextView normStatusView, normPreviewBtn, normExportBtn;
 
     SharedPreferences np() { return getSharedPreferences("norm", 0); }
     int normMode() { return np().getInt("mode", 0); }
@@ -915,10 +963,11 @@ public class MainActivity extends Activity {
     boolean normTP() { return np().getBoolean("tp", true); }
     boolean normLimiter() { return np().getBoolean("limiter", true); }
     boolean normDual() { return np().getBoolean("dual", true); }
+    boolean normEnhance() { return np().getBoolean("enhance", false); }
     int normFormat() { return np().getInt("format", Loudness.M4A); }
     double ceilingDb() { return normTP() ? -1.0 : -0.1; }
     float limiterCeiling() { return normTP() ? -1.5f : -0.3f; }
-    String normKey() { return normMode() + "|" + normTarget() + "|" + normTP() + "|" + normLimiter() + "|" + normDual(); }
+    String normKey() { return normMode() + "|" + normTarget() + "|" + normTP() + "|" + normLimiter() + "|" + normDual() + "|" + normEnhance(); }
     boolean normMeasured() { return normAfter != null && normAfterKey.equals(normKey()); }
 
     static String f1(double v) { return String.format(Locale.ITALY, "%.1f", v); }
@@ -950,7 +999,7 @@ public class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             float hh = getHeight(), gap = dp(8), lane = (hh - gap) / 2f;
             float[] env = normBefore == null ? null : normBefore.envelope;
-            lane(c, 0, lane, env, 1f, false, cMuted, "Originale");
+            lane(c, 0, lane, env, 1f, false, cOrig, "Originale");
             boolean measured = normMeasured();
             lane(c, lane + gap, lane, measured ? normAfter.envelope : env, measured ? 1f : (float) Math.pow(10, normGain() / 20), !measured,
                     cAccent, measured ? "Normalizzata · misurata" : "Normalizzata · stima");
@@ -990,36 +1039,47 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Scala di loudness da -40 a 0 LUFS: prima, dopo e obiettivo. */
+    /** Scala orizzontale: valore prima (tacca), dopo (barra) e riferimento. */
     class Level extends View {
-        Level() { super(MainActivity.this); }
+        final double min, max;
+        final Double before, after, marker;
+
+        Level(double min, double max, Double before, Double after, Double marker) {
+            super(MainActivity.this);
+            this.min = min; this.max = max; this.before = before; this.after = after; this.marker = marker;
+        }
 
         @Override protected void onMeasure(int ws, int hs) { setMeasuredDimension(MeasureSpec.getSize(ws), dp(34)); }
 
-        float x(double v) { return (float) (getWidth() * (Math.max(-40, Math.min(0, v)) + 40) / 40); }
+        float x(double v) { return (float) (getWidth() * (Math.max(min, Math.min(max, v)) - min) / (max - min)); }
 
         @Override protected void onDraw(Canvas c) {
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             float top = dp(6), bh = dp(10), r = bh / 2;
             p.setColor(cBorder);
             c.drawRoundRect(0, top, getWidth(), top + bh, r, r, p);
-            if (normBefore != null && !normBefore.silent()) {
-                p.setShader(new LinearGradient(0, 0, Math.max(1, x(afterIntegrated())), 0, 0xff087f83, 0xff29b9ad, Shader.TileMode.CLAMP));
-                c.drawRoundRect(0, top, Math.max(bh, x(afterIntegrated())), top + bh, r, r, p);
+            if (after != null && after > min) {
+                boolean over = marker != null && after > marker + 0.05 && max > 0;
+                if (over) p.setColor(cBad);
+                else p.setShader(new LinearGradient(0, 0, Math.max(1, x(after)), 0, gA, gB, Shader.TileMode.CLAMP));
+                c.drawRoundRect(0, top, Math.max(bh, x(after)), top + bh, r, r, p);
                 p.setShader(null);
-                p.setColor(cMuted);
-                float b = x(normBefore.integrated);
+            }
+            if (before != null && before > min) {
+                p.setColor(cOrig);
+                float b = x(before);
                 c.drawRect(b - dp(1.5f), top - dp(4), b + dp(1.5f), top + bh + dp(4), p);
             }
-            if (normMode() == 0) {
+            if (marker != null) {
                 p.setColor(cText);
-                float t = x(normTarget());
+                float t = x(marker);
                 c.drawRect(t - dp(1), top - dp(5), t + dp(1), top + bh + dp(5), p);
             }
             p.setColor(cMuted);
             p.setTextSize(dp(9));
-            for (int v = -40; v <= 0; v += 10) {
-                String s = String.valueOf(v);
+            double step = (max - min) > 30 ? 10 : 5;
+            for (double v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) {
+                String s = String.valueOf((int) v);
                 float tw = p.measureText(s), px = Math.max(0, Math.min(getWidth() - tw, x(v) - tw / 2));
                 c.drawText(s, px, top + bh + dp(16), p);
             }
@@ -1059,42 +1119,171 @@ public class MainActivity extends Activity {
         render();
     }
 
+    void buildNormalizeScreen() {
+        LinearLayout top = row();
+        top.setPadding(dp(4), dp(6), dp(4), dp(6));
+        top.addView(iconButton("←", () -> show(prevPage)), lp(dp(48), dp(48)));
+        LinearLayout titles = column();
+        TextView t1 = label("Studio Normalizzazione Audio", 18, cText, true);
+        t1.setSingleLine();
+        t1.setEllipsize(TextUtils.TruncateAt.END);
+        titles.addView(t1);
+        titles.addView(label("Template & Elaborazione DSP", 12, cMuted, false));
+        top.addView(titles, margins(lp(0, -2, 1), 4, 0, 0, 0));
+        top.addView(iconButton("⋮", this::normMenu), lp(dp(48), dp(48)));
+        root.addView(top);
+        workspace = new FrameLayout(this);
+        workspace.setBackgroundColor(cMain);
+        root.addView(workspace, lp(-1, 0, 1));
+        buildNormalize();
+
+        // barra delle azioni in basso
+        root.addView(divider(), lp(-1, dp(1)));
+        LinearLayout bar = row();
+        bar.setBackgroundColor(cCard);
+        bar.setPadding(dp(16), dp(10), dp(16), dp(10));
+        normPreviewBtn = button(previewLabel(), 0, () -> {
+            if (normPlaying()) toggle(); else previewNorm();
+        });
+        normPreviewBtn.setPadding(dp(10), dp(13), dp(10), dp(13));
+        normPreviewBtn.setBackground(ripple(shape(0x00000000, cAccent, 12), cHover));
+        normPreviewBtn.setTextColor(cAccent);
+        bar.addView(normPreviewBtn, margins(lp(0, -2, 1), 0, 0, 6, 0));
+        normExportBtn = button(exportLabel(), 1, () -> {
+            if (normBusy) { normCancel = true; normStatus = "Interruzione…"; refreshNormProgress(); } else exportNorm();
+        });
+        normExportBtn.setPadding(dp(10), dp(13), dp(10), dp(13));
+        normExportBtn.setBackground(ripple(shape(cAccent, 0, 12), 0x33000000));
+        bar.addView(normExportBtn, margins(lp(0, -2, 1), 6, 0, 0, 0));
+        root.addView(bar);
+    }
+
+    boolean normPlaying() {
+        return player != null && player.isPlaying() && normUri != null && player.getCurrentMediaItem() != null
+                && normUri.toString().equals(player.getCurrentMediaItem().mediaId);
+    }
+
+    String previewLabel() { return normPlaying() ? "❚❚  Pausa" : "▶  Anteprima"; }
+
+    String exportLabel() { return normBusy ? "■  Interrompi " + Math.round(normProgress * 100) + "%" : "⤓  Esporta"; }
+
+    TextView iconButton(String s, Runnable r) {
+        TextView t = label(s, 22, cText, false);
+        t.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(0x00000000);
+        t.setBackground(ripple(g, cHover));
+        t.setOnClickListener(v -> r.run());
+        return t;
+    }
+
+    void normMenu() {
+        new AlertDialog.Builder(this).setItems(new String[]{"Scegli un brano della libreria", "Apri un file dal telefono", "Torna a MusicStudio"}, (d, i) -> {
+            if (i == 0) chooseNormFile(); else if (i == 1) openNormFile(); else show(prevPage);
+        }).show();
+    }
+
+    /** Icona "equalizzatore" come nella scheda file del codice Gemini. */
+    class EqIcon extends View {
+        EqIcon() { super(MainActivity.this); }
+
+        @Override protected void onDraw(Canvas c) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(cMuted);
+            float w = getWidth(), h = getHeight(), bw = w / 9f;
+            float[] hs = {.35f, .7f, .5f, .9f, .45f};
+            for (int i = 0; i < 5; i++) {
+                float x = w * .2f + i * bw * 1.4f, bh = h * .55f * hs[i];
+                c.drawRoundRect(x, h / 2 - bh / 2, x + bw * .8f, h / 2 + bh / 2, bw / 2, bw / 2, p);
+            }
+        }
+    }
+
+    LinearLayout section(String icon, String title, String subtitle) {
+        LinearLayout c = card();
+        LinearLayout head = row();
+        TextView i = label(icon, 16, cAccent, true);
+        i.setGravity(Gravity.CENTER);
+        i.setBackground(shape(cAccentSoft, 0, 9));
+        head.addView(i, margins(lp(dp(32), dp(32)), 0, 0, 10, 0));
+        LinearLayout t = column();
+        t.addView(label(title, 15, cText, true));
+        if (subtitle != null) t.addView(label(subtitle, 12, cMuted, false));
+        head.addView(t, lp(0, -2, 1));
+        c.addView(head, margins(lp(-1, -2), 0, 0, 0, 10));
+        return c;
+    }
+
+    View segmented(String[] items, int selected, java.util.function.IntConsumer pick) {
+        LinearLayout s = row();
+        s.setBackground(shape(cInput, cBorder, 12));
+        s.setPadding(dp(3), dp(3), dp(3), dp(3));
+        for (int i = 0; i < items.length; i++) {
+            int k = i;
+            TextView t = label(items[i], 13, i == selected ? cAccent : cMuted, i == selected);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(9), 0, dp(9));
+            t.setBackground(ripple(i == selected ? shape(cAccentSoft, cAccent, 10) : shape(0x00000000, 0, 10), cHover));
+            t.setOnClickListener(v -> pick.accept(k));
+            s.addView(t, lp(0, -2, 1));
+        }
+        return s;
+    }
+
+    View settingRow(String title, String desc, boolean on, java.util.function.Consumer<Boolean> change) {
+        LinearLayout r = row();
+        r.setPadding(0, dp(8), 0, dp(8));
+        LinearLayout t = column();
+        t.addView(label(title, 14, cText, false));
+        if (desc != null) t.addView(label(desc, 12, cMuted, false));
+        r.addView(t, lp(0, -2, 1));
+        Switch s = new Switch(this);
+        s.setChecked(on);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        s.setThumbTintList(new ColorStateList(states, new int[]{cAccent, 0xffb8c2cc}));
+        s.setTrackTintList(new ColorStateList(states, new int[]{cAccentSoft | 0x55000000, cBorder}));
+        s.setOnCheckedChangeListener((b, v) -> change.accept(v));
+        r.addView(s, margins(lp(-2, -2), 10, 0, 0, 0));
+        r.setOnClickListener(v -> s.toggle());
+        return r;
+    }
+
     void buildNormalize() {
         LinearLayout c = column();
-        c.addView(heading("Normalizzazione audio"));
-        c.addView(label("Misura EBU R128 (ITU-R BS.1770) e crea una copia normalizzata: il file originale non viene modificato.", 12, cMuted, false), margins(lp(-2, -2), 0, -4, 0, 12));
         LoudMeter.Stats s = normBefore;
 
-        // 1. file
+        // 1. scheda file
         LinearLayout file = row();
         file.setBackground(ripple(shape(cCard, cBorder, 14), cHover));
         file.setPadding(dp(12), dp(12), dp(12), dp(12));
-        TextView icon = label("〰", 18, cMuted, true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setBackground(shape(cInput, 0, 10));
-        file.addView(icon, margins(lp(dp(42), dp(42)), 0, 0, 12, 0));
+        View eq = new EqIcon();
+        eq.setBackground(shape(cInput, 0, 10));
+        file.addView(eq, margins(lp(dp(42), dp(42)), 0, 0, 12, 0));
         LinearLayout names = column();
         TextView name = label(normUri == null ? "Nessun file selezionato" : normName, 15, cText, true);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         names.addView(name);
-        String details = s == null ? (normUri == null ? "Tocca per scegliere un brano" : "Misura non disponibile")
+        String details = s == null ? (normUri == null ? "Tocca per scegliere un brano" : normBusy ? "Analisi in corso…" : "Misura non disponibile")
                 : f1(s.sampleRate / 1000.0) + " kHz • " + (s.channels == 1 ? "Mono" : s.channels == 2 ? "Stereo" : s.channels + " canali") + " • " + duration((long) (s.seconds() * 1000));
         names.addView(label(details, 12, cMuted, false));
         file.addView(names, lp(0, -2, 1));
-        file.addView(label("Cambia", 12, cAccent, true));
+        file.addView(label("Cambia", 12, cAccent, true), margins(lp(-2, -2), 8, 0, 0, 0));
         file.setOnClickListener(v -> chooseNormFile());
         c.addView(file, margins(lp(-1, -2), 0, 0, 0, 12));
 
-        // 2. forma d'onda
-        LinearLayout wc = card();
-        wc.addView(kicker("FORMA D'ONDA"));
-        wc.addView(label("Originale e normalizzata", 15, cText, true), margins(lp(-2, -2), 0, 2, 0, 10));
-        wc.addView(new Wave(), lp(-1, dp(190)));
+        // 2. forma d'onda comparativa
+        LinearLayout wc = section("〰", "Forma d'onda", normMeasured() ? "Originale e copia esportata" : "Originale e anteprima del risultato");
+        LinearLayout legend = row();
+        legend.addView(legendDot(cOrig, "Originale"));
+        legend.addView(legendDot(cAccent, normMeasured() ? "Normalizzata" : "Normalizzata (stima)"), margins(lp(-2, -2), 14, 0, 0, 0));
+        wc.addView(legend, margins(lp(-1, -2), 0, 0, 0, 8));
+        wc.addView(new Wave(), lp(-1, dp(180)));
         normBar = null;
         normStatusView = null;
         if (normBusy) {
-            normBar = new Bar(8);
+            normBar = new Bar(6);
             normBar.set(normProgress);
             wc.addView(normBar, margins(lp(-1, -2), 0, 12, 0, 0));
         }
@@ -1104,72 +1293,73 @@ public class MainActivity extends Activity {
         }
         c.addView(wc, margins(lp(-1, -2), 0, 0, 0, 12));
 
-        // 3. controlli
-        LinearLayout cc = card();
-        cc.addView(kicker("NORMALIZZAZIONE"));
-        Flow modes = new Flow(this, dp(8));
-        modes.addView(chip("Loudness (LUFS)", normMode() == 0, () -> setNorm("mode", 0)));
-        modes.addView(chip("Picco", normMode() == 1, () -> setNorm("mode", 1)));
-        cc.addView(modes, margins(lp(-1, -2), 0, 8, 0, 6));
+        // 3. controlli di normalizzazione
+        LinearLayout cc = section("◎", "Normalizzazione", "Obiettivo e limite di picco");
+        cc.addView(segmented(new String[]{"Loudness (LUFS)", "Picco"}, normMode(), k -> setNorm("mode", k)), margins(lp(-1, -2), 0, 0, 0, 10));
         if (normMode() == 0) {
-            Flow presets = new Flow(this, dp(8));
-            float[] values = {-23f, -16f, -14f};
-            String[] labels = {"−23 EBU R128", "−16 Podcast", "−14 Streaming"};
-            for (int i = 0; i < 3; i++) { float v = values[i]; presets.addView(chip(labels[i], normTarget() == v, () -> setNorm("target", v))); }
-            cc.addView(presets, margins(lp(-1, -2), 0, 2, 0, 8));
-            TextView tl = label("Obiettivo: " + f1(normTarget()) + " LUFS", 14, cText, true);
-            cc.addView(tl);
+            LinearLayout tr = row();
+            tr.addView(label("Obiettivo", 14, cMuted, false), lp(0, -2, 1));
+            TextView tv = label(f1(normTarget()) + " LUFS", 20, cAccent, true);
+            tr.addView(tv);
+            cc.addView(tr);
             SeekBar sb = new SeekBar(this);
             sb.setMax(50);
             sb.setProgress(Math.round((normTarget() + 30) * 2));
             sb.setProgressTintList(ColorStateList.valueOf(cAccent));
             sb.setThumbTintList(ColorStateList.valueOf(cAccent));
+            sb.setProgressBackgroundTintList(ColorStateList.valueOf(cBorder));
             sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 public void onStartTrackingTouch(SeekBar b) {}
                 public void onStopTrackingTouch(SeekBar b) { setNorm("target", b.getProgress() / 2f - 30); }
-                public void onProgressChanged(SeekBar b, int v, boolean u) { tl.setText("Obiettivo: " + f1(v / 2f - 30) + " LUFS"); }
+                public void onProgressChanged(SeekBar b, int v, boolean u) { tv.setText(f1(v / 2f - 30) + " LUFS"); }
             });
-            cc.addView(sb, margins(lp(-1, -2), 0, 4, 0, 4));
+            cc.addView(sb, margins(lp(-1, -2), 0, 6, 0, 8));
+            Flow presets = new Flow(this, dp(8));
+            float[] values = {-23f, -16f, -14f};
+            String[] labels = {"−23 EBU R128", "−16 Podcast", "−14 Streaming"};
+            for (int i = 0; i < 3; i++) { float v = values[i]; presets.addView(chip(labels[i], normTarget() == v, () -> setNorm("target", v))); }
+            cc.addView(presets, margins(lp(-1, -2), 0, 0, 0, 4));
         } else {
-            cc.addView(label("Porta il picco più alto a " + (normTP() ? "−1,0 dBTP" : "−0,1 dBFS") + ", senza cambiare la dinamica.", 13, cMuted, false), margins(lp(-2, -2), 0, 0, 0, 6));
+            cc.addView(label("Porta il picco più alto a " + (normTP() ? "−1,0 dBTP" : "−0,1 dBFS") + " senza cambiare la dinamica.", 13, cMuted, false), margins(lp(-2, -2), 0, 0, 0, 4));
         }
-        cc.addView(switchRow("Limite picco reale −1 dBTP (altrimenti −0,1 dBFS)", normTP(), v -> setNorm("tp", v)));
+        cc.addView(settingRow("Picco reale", "Tetto a −1 dBTP con sovracampionamento 4x (spento: −0,1 dBFS)", normTP(), v -> setNorm("tp", v)));
         if (s != null) {
-            TextView gl = label("Guadagno da applicare: " + s1(normGain()) + " dB", 15, cAccent, true);
-            cc.addView(gl, margins(lp(-2, -2), 0, 8, 0, 0));
+            LinearLayout gr = row();
+            gr.setBackground(shape(cInput, cBorder, 10));
+            gr.setPadding(dp(12), dp(10), dp(12), dp(10));
+            gr.addView(label("Guadagno da applicare", 13, cMuted, false), lp(0, -2, 1));
+            gr.addView(label(s1(normGain()) + " dB", 17, cAccent, true));
+            cc.addView(gr, margins(lp(-1, -2), 0, 6, 0, 0));
             if (normCapped())
-                cc.addView(label("Senza limitatore l'obiettivo non si raggiunge: il guadagno è ridotto per non superare il picco.", 12, cWarn, false), margins(lp(-2, -2), 0, 4, 0, 0));
-            if (s.silent()) cc.addView(label("Il brano è troppo silenzioso o corto per la misura in LUFS.", 12, cWarn, false));
+                cc.addView(label("Senza limitatore l'obiettivo non si raggiunge: il guadagno è ridotto per non superare il picco.", 12, cWarn, false), margins(lp(-2, -2), 0, 6, 0, 0));
+            if (s.silent()) cc.addView(label("Il brano è troppo silenzioso o corto per la misura in LUFS.", 12, cWarn, false), margins(lp(-2, -2), 0, 6, 0, 0));
         }
         c.addView(cc, margins(lp(-1, -2), 0, 0, 0, 12));
 
         // 4. motore DSP
-        LinearLayout dc = card();
-        dc.addView(kicker("MOTORE DSP"));
-        dc.addView(switchRow("Limitatore look-ahead (5 ms, rilascio 80 ms)", normLimiter(), v -> setNorm("limiter", v)), margins(lp(-1, -2), 0, 6, 0, 0));
-        dc.addView(switchRow("Doppio passaggio: misura il risultato e corregge il guadagno", normDual(), v -> setNorm("dual", v)));
+        LinearLayout dc = section("⚙", "Motore DSP", "Elaborazione applicata alla copia");
+        dc.addView(settingRow("Limitatore", "Look-ahead 5 ms, rilascio 80 ms: alza il volume senza tagliare i picchi", normLimiter(), v -> setNorm("limiter", v)));
+        dc.addView(settingRow("Enhancer", "+2 dB sopra 8 kHz per più brillantezza (solo nella copia)", normEnhance(), v -> setNorm("enhance", v)));
+        dc.addView(settingRow("Doppio passaggio", "Misura il risultato e corregge il guadagno prima di scrivere", normDual(), v -> setNorm("dual", v)));
         dc.addView(label("Formato della copia", 12, cMuted, false), margins(lp(-2, -2), 0, 8, 0, 6));
-        Flow fmts = new Flow(this, dp(8));
-        fmts.addView(chip("M4A AAC 256 kbps", normFormat() == Loudness.M4A, () -> setNorm("format", Loudness.M4A)));
-        fmts.addView(chip("WAV 16 bit", normFormat() == Loudness.WAV, () -> setNorm("format", Loudness.WAV)));
-        dc.addView(fmts);
+        dc.addView(segmented(new String[]{"M4A AAC 256k", "WAV 16 bit"}, normFormat() == Loudness.M4A ? 0 : 1, k -> setNorm("format", k == 0 ? Loudness.M4A : Loudness.WAV)));
         dc.addView(label("MP3 non disponibile: Android non ha un codificatore MP3. Il WAV conserva tutta la qualità ma occupa circa 10 MB al minuto.", 11, cMuted, false), margins(lp(-2, -2), 0, 8, 0, 0));
         c.addView(dc, margins(lp(-1, -2), 0, 0, 0, 12));
 
-        // 5. misure
-        LinearLayout mc = card();
-        mc.addView(kicker("MISURE"));
-        mc.addView(new Level(), margins(lp(-1, -2), 0, 8, 0, 8));
+        // 5. misuratori
+        LinearLayout mc = section("▤", "Misuratori", "EBU R128 / ITU-R BS.1770");
         boolean measured = normMeasured();
         double g = normGain();
         boolean lim = normLimiter();
+        LoudMeter.Stats a = measured ? normAfter : null;
+        double tpAfter = s == null ? -120 : a != null ? a.truePeak : lim ? Math.min(s.truePeak + g, ceilingDb()) : Math.min(s.truePeak + g, 0);
+        mc.addView(meterRow("Loudness integrato", s == null ? null : s.integrated, s == null ? null : afterIntegrated(), -40, 0, normMode() == 0 ? (double) normTarget() : null, "LUFS"));
+        mc.addView(meterRow("Picco reale", s == null ? null : s.truePeak, s == null ? null : tpAfter, -20, 3, ceilingDb(), "dBTP"), margins(lp(-1, -2), 0, 10, 0, 10));
         tableRow(mc, "", "Prima", measured ? "Dopo" : "Dopo (stima)", true);
         if (s == null) tableRow(mc, "Nessuna misura", "—", "—", false);
         else {
-            LoudMeter.Stats a = measured ? normAfter : null;
-            tableRow(mc, "Integrato (LUFS)", f1(s.integrated), a != null ? f1(a.integrated) : f1(afterIntegrated()), false);
-            double tpAfter = lim ? Math.min(s.truePeak + g, ceilingDb()) : Math.min(s.truePeak + g, 0);
-            tableRow(mc, "Picco reale (dBTP)", f1(s.truePeak), a != null ? f1(a.truePeak) : (lim ? "≤ " : "") + f1(tpAfter), false);
+            tableRow(mc, "Integrato (LUFS)", f1(s.integrated), f1(afterIntegrated()), false);
+            tableRow(mc, "Picco reale (dBTP)", f1(s.truePeak), (a == null && lim ? "≤ " : "") + f1(tpAfter), false);
             tableRow(mc, "Picco campione (dBFS)", f1(s.samplePeak), a != null ? f1(a.samplePeak) : f1(Math.min(s.samplePeak + g, lim ? limiterCeiling() : 0)), false);
             tableRow(mc, "Intervallo LRA (LU)", f1(s.lra), a != null ? f1(a.lra) : f1(s.lra), false);
             tableRow(mc, "Max breve termine (LUFS)", f1(s.maxShort), a != null ? f1(a.maxShort) : f1(s.maxShort + g), false);
@@ -1177,28 +1367,48 @@ public class MainActivity extends Activity {
         }
         c.addView(mc, margins(lp(-1, -2), 0, 0, 0, 12));
 
-        // 6. azioni
-        LinearLayout ac = card();
-        Flow actions = new Flow(this, dp(8));
-        actions.addView(button("▶ Anteprima", 0, this::previewNorm));
-        actions.addView(button(normBusy ? "Interrompi" : "⤓ Esporta copia", 1, () -> { if (normBusy) { normCancel = true; normStatus = "Interruzione…"; refreshNormProgress(); } else exportNorm(); }));
-        ac.addView(actions);
+        // 6. ascolto nel lettore
         if (normUri != null && s != null) {
+            LinearLayout pc = section("🎧", "Ascolto", "Anteprima nel lettore di MusicStudio");
             String key = "lufs:" + normUri;
             SharedPreferences ap = getSharedPreferences("audio", 0);
             boolean on = ap.contains(key);
             if (on && Math.abs(ap.getFloat(key, 0) - (float) g) > 0.01f) ap.edit().putFloat(key, (float) g).apply();
-            ac.addView(switchRow("Usa il guadagno nel lettore (attivalo e disattivalo durante l'anteprima per il confronto A/B)", on, v -> {
+            pc.addView(settingRow("Applica il guadagno (A/B)", "Attivalo e disattivalo mentre ascolti per confrontare. Limitatore ed Enhancer valgono solo per la copia.", on, v -> {
                 if (v) ap.edit().putFloat(key, (float) normGain()).apply(); else ap.edit().remove(key).apply();
-            }), margins(lp(-1, -2), 0, 8, 0, 0));
+            }));
+            c.addView(pc, margins(lp(-1, -2), 0, 0, 0, 12));
         }
-        if (!normResult.isEmpty()) ac.addView(label(normResult, 13, cAccent, false), margins(lp(-2, -2), 0, 8, 0, 0));
-        c.addView(ac);
+        if (!normResult.isEmpty()) c.addView(label(normResult, 13, cAccent, false), margins(lp(-2, -2), 2, 0, 2, 12));
 
         ScrollView sv = page(c);
+        c.setPadding(dp(16), dp(8), dp(16), dp(16));
         int y = normScroll;
         sv.post(() -> sv.scrollTo(0, y));
         sv.setOnScrollChangeListener((v, x, ny, ox, oy) -> normScroll = ny);
+    }
+
+    View legendDot(int color, String text) {
+        LinearLayout r = row();
+        View d = new View(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(color);
+        d.setBackground(g);
+        r.addView(d, margins(lp(dp(8), dp(8)), 0, 0, 6, 0));
+        r.addView(label(text, 12, cMuted, false));
+        return r;
+    }
+
+    View meterRow(String title, Double before, Double after, double min, double max, Double marker, String unit) {
+        LinearLayout r = column();
+        LinearLayout head = row();
+        head.addView(label(title, 13, cText, false), lp(0, -2, 1));
+        head.addView(label(after == null ? "—" : f1(after) + " " + unit, 15, cAccent, true));
+        r.addView(head);
+        Level l = new Level(min, max, before, after, marker);
+        r.addView(l, margins(lp(-1, -2), 0, 4, 0, 0));
+        return r;
     }
 
     void tableRow(LinearLayout parent, String name, String before, String after, boolean header) {
@@ -1219,6 +1429,7 @@ public class MainActivity extends Activity {
     void refreshNormProgress() {
         if (normBar != null) normBar.set(normProgress);
         if (normStatusView != null) normStatusView.setText(normStatus + (normBusy ? " " + Math.round(normProgress * 100) + "%" : ""));
+        if (normExportBtn != null) normExportBtn.setText(exportLabel());
         updateStatus();
     }
 
@@ -1306,7 +1517,8 @@ public class MainActivity extends Activity {
         if (normBusy || normUri == null) return;
         Uri src = normUri;
         int format = normFormat();
-        boolean lim = normLimiter(), dual = normDual() && normMode() == 0 && lim;
+        boolean lim = normLimiter(), dual = normDual(), enh = normEnhance(), tpMode = normTP(), loudMode = normMode() == 0;
+        double peakTarget = ceilingDb();
         float ceil = lim ? limiterCeiling() : 0f;
         double target = normTarget();
         String key = normKey();
@@ -1322,12 +1534,17 @@ public class MainActivity extends Activity {
             try {
                 double g = startGain;
                 if (dual) {
-                    LoudMeter.Stats test = Loudness.process(this, src, g, true, ceil, null, format, f -> { normProgress = f / 2; runOnUiThread(this::refreshNormProgress); return !normCancel; });
-                    if (!test.silent()) g = Math.max(-40, Math.min(30, g + (target - test.integrated)));
+                    LoudMeter.Stats test = Loudness.process(this, src, g, lim, ceil, enh, null, format, f -> { normProgress = f / 2; runOnUiThread(this::refreshNormProgress); return !normCancel; });
+                    double pk = tpMode ? test.truePeak : test.samplePeak, ng;
+                    if (loudMode) {
+                        ng = test.silent() ? g : g + (target - test.integrated);
+                        if (!lim) ng = Math.min(ng, g + (peakTarget - pk));
+                    } else ng = g + (peakTarget - pk);
+                    g = Math.max(-40, Math.min(30, ng));
                     normStatus = "Passaggio 2 di 2: scrittura";
                 }
                 double gain = g;
-                LoudMeter.Stats after = Loudness.process(this, src, gain, lim, ceil, tmp, format, f -> { normProgress = dual ? .5f + f / 2 : f; runOnUiThread(this::refreshNormProgress); return !normCancel; });
+                LoudMeter.Stats after = Loudness.process(this, src, gain, lim, ceil, enh, tmp, format, f -> { normProgress = dual ? .5f + f / 2 : f; runOnUiThread(this::refreshNormProgress); return !normCancel; });
                 try (InputStream in = new java.io.FileInputStream(tmp); OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
                     if (out == null) throw new Exception("Destinazione non scrivibile");
                     byte[] buf = new byte[65536];
@@ -1370,7 +1587,10 @@ public class MainActivity extends Activity {
         if (libAdapter != null) libAdapter.notifyDataSetChanged();
     }
 
-    void updatePlayButton() { if (playBtn != null) playBtn.setText(player != null && player.isPlaying() ? "Ⅱ" : "▶"); }
+    void updatePlayButton() {
+        if (playBtn != null) playBtn.setText(player != null && player.isPlaying() ? "Ⅱ" : "▶");
+        if (normPreviewBtn != null) normPreviewBtn.setText(previewLabel());
+    }
 
     void stop() { if (player != null) { player.stop(); player.clearMediaItems(); } current = -1; }
 

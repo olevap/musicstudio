@@ -47,9 +47,10 @@ public final class Loudness {
      * Applica guadagno e limitatore. Con out == null misura soltanto (passaggio di verifica).
      * Restituisce la misura del risultato.
      */
-    public static LoudMeter.Stats process(Context c, Uri uri, double gainDb, boolean limiter, float ceilingDb,
+    public static LoudMeter.Stats process(Context c, Uri uri, double gainDb, boolean limiter, float ceilingDb, boolean enhance,
                                           File out, int format, Progress p) throws Exception {
         Stage stage = new Stage((float) Math.pow(10, gainDb / 20), limiter, (float) Math.pow(10, ceilingDb / 20), out, format);
+        stage.enhance = enhance;
         try {
             decode(c, uri, stage, p);
             stage.finish();
@@ -68,6 +69,8 @@ public final class Loudness {
         final int format;
         LoudMeter meter;
         LoudMeter.Limiter limiter;
+        LoudMeter.Shelf shelf;
+        boolean enhance;
         Sink sink;
         int ch, rnd = 0x12345678;
         float[] work = new float[0];
@@ -85,6 +88,7 @@ public final class Loudness {
             ch = channels;
             meter = new LoudMeter(fs, ch);
             if (useLimiter) limiter = new LoudMeter.Limiter(fs, ch, ceiling, 5, 80);
+            if (enhance) shelf = new LoudMeter.Shelf(fs, ch, 8000, 2);
             if (out != null) {
                 if (format == M4A && (ch > 2 || fs > 48000)) throw new Exception("M4A supporta al massimo 2 canali e 48 kHz: scegli WAV");
                 sink = format == M4A ? new AacSink(out, fs, ch, 256000) : new WavSink(out, fs, ch);
@@ -92,6 +96,7 @@ public final class Loudness {
         }
 
         public void frames(float[] x, int n) throws Exception {
+            if (shelf != null) shelf.process(x, n);
             for (int i = 0; i < n * ch; i++) x[i] *= gain;
             if (limiter != null) {
                 if (work.length < n * ch) work = new float[n * ch];

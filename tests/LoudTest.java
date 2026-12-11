@@ -22,6 +22,7 @@ public class LoudTest {
     check("Limitatore: lunghezza",w==n,w+" / "+n);check("Limitatore: tetto",mx<=0.8401f,""+mx);
     double err=0;int cnt=0;int lat=0;for(int i=0;i<n;i++){if(Math.abs(x[2*i])<0.6){err+=Math.abs(y[2*i]-x[2*i]);cnt++;}}
     check("Limitatore: trasparente sotto soglia",err/cnt<0.05,String.format("%.4f",err/cnt));
+    for(double hz:new double[]{1000,12000}){LoudMeter.Shelf sh=new LoudMeter.Shelf(48000,1,8000,2);float[] z=new float[48000];for(int i=0;i<z.length;i++)z[i]=(float)Math.sin(2*Math.PI*hz*i/48000)*.5f;sh.process(z,z.length);float pk=0;for(int i=24000;i<z.length;i++)pk=Math.max(pk,Math.abs(z[i]));double db=20*Math.log10(pk/.5);check("Esaltatore "+(int)hz+" Hz",hz<5000?Math.abs(db)<0.3:Math.abs(db-2)<0.4,String.format("%+.2f dB",db));}
     long t0=System.nanoTime();LoudMeter mm=new LoudMeter(44100,2);float[] big=new float[44100*2];for(int k=0;k<240;k++)mm.push(big,44100);mm.finish(400);
     System.out.printf("Velocità: 4 min stereo misurati in %.2f s%n",(System.nanoTime()-t0)/1e9);
     if(fails>0)System.exit(1);

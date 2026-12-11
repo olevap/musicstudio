@@ -283,4 +283,36 @@ public final class LoudMeter {
 
         public int latency() { return look; }
     }
+    /** Esaltatore: filtro shelving alto (RBJ, pendenza 1), per canale. */
+    public static final class Shelf {
+        final int ch;
+        final double b0, b1, b2, a1, a2;
+        final double[] z1, z2;
+
+        public Shelf(int sampleRate, int channels, double freq, double gainDb) {
+            ch = channels;
+            double f0 = Math.min(freq, sampleRate * 0.4);
+            double a = Math.pow(10, gainDb / 40), w = 2 * Math.PI * f0 / sampleRate, cs = Math.cos(w);
+            double alpha = Math.sin(w) / 2 * Math.sqrt(2), sq = 2 * Math.sqrt(a) * alpha;
+            double a0 = (a + 1) - (a - 1) * cs + sq;
+            b0 = a * ((a + 1) + (a - 1) * cs + sq) / a0;
+            b1 = -2 * a * ((a - 1) + (a + 1) * cs) / a0;
+            b2 = a * ((a + 1) + (a - 1) * cs - sq) / a0;
+            a1 = 2 * ((a - 1) - (a + 1) * cs) / a0;
+            a2 = ((a + 1) - (a - 1) * cs - sq) / a0;
+            z1 = new double[ch];
+            z2 = new double[ch];
+        }
+
+        public void process(float[] x, int n) {
+            for (int f = 0; f < n; f++)
+                for (int c = 0; c < ch; c++) {
+                    int i = f * ch + c;
+                    double v = x[i], y = b0 * v + z1[c];
+                    z1[c] = b1 * v - a1 * y + z2[c];
+                    z2[c] = b2 * v - a2 * y;
+                    x[i] = (float) y;
+                }
+        }
+    }
 }

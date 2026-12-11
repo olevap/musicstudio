@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'it.musicmatch.mobile'; compileSdk 36
- defaultConfig { applicationId 'it.musicmatch.mobile'; minSdk 26; targetSdk 36; versionCode 25; versionName '2.4' }
+ defaultConfig { applicationId 'it.musicmatch.mobile'; minSdk 26; targetSdk 36; versionCode 26; versionName '2.5' }
 }
 
 dependencies { implementation "androidx.media3:media3-exoplayer:1.6.1"; implementation "androidx.media3:media3-session:1.6.1" }
