@@ -1,0 +1,2111 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; img-src data: blob:; media-src blob: data:;">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MusicStudio 2.2 HTML</title>
+<style>
+:root{
+  --bg-deep:#15181e;
+  --bg-main:#1d2129;
+  --bg-card:#232832;
+  --bg-input:#181b22;
+  --bg-hover:#2b313e;
+  --border:#313744;
+  --border-light:#3d4454;
+  --text:#e6e9ef;
+  --muted:#8b94a5;
+  --blue:#569cf8;
+  --blue-dark:#3b7dd8;
+  --blue-soft:rgba(86,156,248,.16);
+  --green:#248f5a;
+  --green-bg:rgba(36,143,90,.22);
+  --green-txt:#4cd48e;
+  --red:#d94343;
+  --red-bg:rgba(217,67,67,.22);
+  --red-txt:#ff7070;
+  --amber:#d49b2a;
+}
+body.light{
+  --bg-deep:#e5e8ee;
+  --bg-main:#f1f3f7;
+  --bg-card:#ffffff;
+  --bg-input:#f7f8fa;
+  --bg-hover:#e9edf5;
+  --border:#d5dbe6;
+  --border-light:#c3cbd9;
+  --text:#1c212b;
+  --muted:#5f697a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--bg-main);
+  color:var(--text);
+  font:13px/1.4 "Segoe UI",Inter,-apple-system,BlinkMacSystemFont,Roboto,sans-serif;
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+button,input,select{font:inherit;color:inherit}
+button{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:6px 12px;
+  cursor:pointer;
+  transition:background .15s,border-color .15s,filter .15s;
+}
+button:hover{background:var(--bg-hover);border-color:var(--border-light)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button.primary{
+  background:var(--blue);
+  color:#0f141c;
+  border-color:var(--blue);
+  font-weight:600;
+}
+button.primary:hover{filter:brightness(1.08);background:var(--blue)}
+button.success{
+  background:var(--green);
+  color:#fff;
+  border-color:var(--green);
+  font-weight:600;
+}
+button.success:hover{filter:brightness(1.1);background:var(--green)}
+button.danger{
+  background:var(--red);
+  color:#fff;
+  border-color:var(--red);
+  font-weight:600;
+}
+button.danger:hover{filter:brightness(1.1);background:var(--red)}
+button.warning{
+  background:var(--amber);
+  color:#0f141c;
+  border-color:var(--amber);
+  font-weight:600;
+}
+button.warning:hover{filter:brightness(1.08);background:var(--amber)}
+
+/* TOP MENU BAR */
+.menubar{
+  height:32px;
+  background:var(--bg-deep);
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  padding:0 12px;
+  gap:14px;
+  font-size:12px;
+  color:var(--muted);
+  flex-shrink:0;
+}
+.menubar strong{color:var(--text);font-weight:600;display:flex;align-items:center;gap:6px}
+.menu-links{display:flex;gap:8px}
+.menu-links button{
+  background:transparent;border:0;padding:2px 8px;border-radius:4px;font-size:12px;color:var(--muted);
+}
+.menu-links button:hover{background:var(--bg-hover);color:var(--text)}
+
+/* TAB BAR */
+.tabbar{
+  height:36px;
+  background:var(--bg-deep);
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:stretch;
+  padding:0 8px;
+  gap:4px;
+  flex-shrink:0;
+}
+.tab{
+  display:flex;align-items:center;gap:8px;
+  padding:0 14px;
+  font-size:12px;
+  color:var(--muted);
+  border-bottom:2px solid transparent;
+  cursor:pointer;
+  user-select:none;
+}
+.tab.active{
+  background:var(--bg-main);
+  color:var(--text);
+  border-bottom-color:var(--blue);
+  font-weight:600;
+}
+.tab-sub{
+  display:flex;align-items:center;
+  padding:0 14px;
+  font-size:12px;
+  color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+
+/* APP BODY WITH ICON RAIL */
+.app-body{
+  flex:1;
+  display:grid;
+  grid-template-columns:68px 1fr;
+  min-height:0;
+  overflow:hidden;
+}
+
+/* LEFT ICON RAIL */
+.rail{
+  background:var(--bg-deep);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:8px 4px;
+  gap:4px;
+  overflow-y:auto;
+}
+.rail-btn{
+  width:58px;
+  padding:8px 2px;
+  border:0;
+  background:transparent;
+  border-radius:6px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  color:var(--muted);
+  font-size:10px;
+}
+.rail-btn .ico{font-size:17px;line-height:1}
+.rail-btn:hover{background:var(--bg-hover);color:var(--text)}
+.rail-btn.active{background:var(--blue-soft);color:var(--blue);font-weight:600}
+
+/* MAIN WORKSPACE */
+.workspace{
+  overflow-y:auto;
+  padding:16px 20px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+/* SECTION HEADER + FILTER PILLS */
+.section-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.section-head h1{
+  margin:0;
+  font-size:22px;
+  font-weight:700;
+  letter-spacing:-.01em;
+}
+.head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+.pill-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;
+  border-radius:6px;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  font-size:12px;
+  color:var(--muted);
+}
+.pill .badge-cnt{
+  background:rgba(128,138,160,.18);
+  padding:1px 6px;
+  border-radius:4px;
+  font-size:11px;
+  font-weight:600;
+}
+.pill.active{
+  background:var(--blue);
+  color:#0f141c;
+  border-color:var(--blue);
+  font-weight:600;
+}
+.pill.active .badge-cnt{background:rgba(0,0,0,.22);color:#fff}
+
+/* TWO-CARD MZAP DECK GRID */
+.deck-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+}
+.mzap-card{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px 16px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.card-grip{
+  text-align:center;
+  color:var(--muted);
+  font-size:11px;
+  letter-spacing:2px;
+  line-height:1;
+  margin-top:-4px;
+  user-select:none;
+}
+.card-title-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.card-name{
+  display:flex;align-items:center;gap:8px;
+  font-size:15px;font-weight:600;
+  min-width:0;
+}
+.card-name span#now{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.star-btn{
+  border:0;padding:2px 4px;font-size:16px;color:var(--muted);background:none;
+}
+.star-btn.fav{color:#f5c542}
+
+.badges-row{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.tag-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;
+  border-radius:5px;
+  font-size:11px;
+  font-weight:600;
+}
+.tag-green{background:var(--green-bg);color:var(--green-txt)}
+.tag-red{background:var(--red-bg);color:var(--red-txt)}
+.tag-blue{background:var(--blue-soft);color:var(--blue)}
+
+.stream-url{
+  font-size:12px;
+  color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.edit-link{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;color:var(--muted);cursor:pointer;
+  background:none;border:0;padding:0;width:fit-content;
+}
+.edit-link:hover{color:var(--text);background:none}
+
+/* STEREO VU METER (-48 TO 0 dB) */
+.vu-wrap{margin:4px 0}
+.vu-scale{
+  display:flex;
+  justify-content:space-between;
+  font-size:10px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+  margin-bottom:3px;
+}
+#viz{
+  width:100%;
+  height:24px;
+  background:var(--bg-input);
+  border:1px solid var(--border);
+  border-radius:3px;
+  display:block;
+}
+.seek-row{
+  display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+#seek{flex:1;accent-color:var(--blue);cursor:pointer}
+
+/* BIG TRANSPORT BUTTONS */
+.transport-grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+}
+.t-btn{
+  height:36px;
+  background:var(--bg-main);
+  border:1px solid var(--border);
+  border-radius:6px;
+  font-size:14px;
+  display:flex;align-items:center;justify-content:center;
+}
+.t-btn.play-main{
+  background:var(--blue);
+  color:#0f141c;
+  border-color:var(--blue);
+  font-weight:700;
+}
+.t-btn.play-main:hover{filter:brightness(1.08);background:var(--blue)}
+
+.mode-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+}
+.mode-btns{display:flex;gap:6px}
+.mode-btns button.on{background:var(--blue-soft);color:var(--blue);border-color:var(--blue)}
+.live-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:5px;
+  background:var(--blue-soft);color:var(--blue);
+  font-size:11px;font-weight:600;
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--blue)}
+
+/* VOLUME BAR IN dB */
+.vol-block{
+  border-top:1px solid var(--border);
+  padding-top:10px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.vol-head{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--muted);
+}
+.vol-db{color:var(--blue);font-family:monospace;font-size:12px}
+.vol-controls{display:flex;align-items:center;gap:10px}
+.mute-btn{
+  width:34px;height:30px;padding:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.mute-btn.muted{background:var(--red);color:#fff;border-color:var(--red)}
+#volume{flex:1;accent-color:var(--blue);cursor:pointer}
+
+/* RIGHT DECK CARD: 10-BAND EQ & METADATA */
+.eq-grid{
+  display:grid;
+  grid-template-columns:repeat(10,1fr);
+  gap:4px;
+  background:var(--bg-input);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:10px 6px;
+  height:122px;
+}
+.band{
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  font-size:10px;color:var(--muted);
+}
+.band input{
+  writing-mode:vertical-lr;
+  direction:rtl;
+  width:16px;height:82px;
+  accent-color:var(--blue);
+}
+.meta-preview{
+  display:flex;align-items:center;gap:12px;
+  background:var(--bg-input);
+  border:1px solid var(--border);
+  border-radius:6px;
+  padding:8px 10px;
+}
+.cover-box{
+  width:54px;height:54px;border-radius:5px;
+  background:var(--bg-card);border:1px solid var(--border);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;color:var(--muted);font-size:20px;
+}
+#cover{width:100%;height:100%;object-fit:cover}
+.meta-text{min-width:0;flex:1}
+.meta-text strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta-text small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* BOTTOM LIBRARY & QUEUE SPLIT */
+.bottom-grid{
+  display:grid;
+  grid-template-columns:1fr 320px;
+  gap:14px;
+  min-height:300px;
+}
+.panel-box{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:8px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.panel-toolbar{
+  padding:10px 12px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  gap:8px;
+  align-items:center;
+  flex-wrap:wrap;
+  background:var(--bg-deep);
+}
+.panel-toolbar input,.panel-toolbar select{
+  background:var(--bg-input);
+  border:1px solid var(--border);
+  border-radius:5px;
+  padding:5px 9px;
+}
+#search{flex:1;min-width:160px}
+.table-wrap{overflow:auto;max-height:360px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+td,th{
+  text-align:left;padding:8px 10px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  border-bottom:1px solid var(--border);
+}
+th{
+  background:var(--bg-deep);color:var(--muted);font-size:11px;
+  text-transform:uppercase;position:sticky;top:0;user-select:none;
+}
+th.sortable{cursor:pointer}
+th.sortable:hover{color:var(--text)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--bg-hover)}
+tbody tr.active{background:var(--blue-soft);color:var(--blue);font-weight:600}
+tr.row-selected{background:rgba(86,156,248,.10)}
+
+.queue-list{overflow:auto;max-height:360px;padding:6px}
+.q{
+  padding:7px 9px;
+  border-radius:5px;
+  border-bottom:1px solid var(--border);
+  cursor:pointer;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.q:hover{background:var(--bg-hover)}
+.q.playing{background:var(--blue-soft);color:var(--blue);font-weight:600}
+.q-info{min-width:0;flex:1}
+.q-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.q-artist{color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.q-del{padding:2px 6px;font-size:11px;border-color:transparent;color:var(--muted)}
+.q-del:hover{color:var(--red-txt);border-color:var(--border)}
+
+/* STATUS BAR */
+.statusbar{
+  height:26px;
+  background:var(--bg-deep);
+  border-top:1px solid var(--border);
+  padding:0 14px;
+  font-size:11px;
+  color:var(--muted);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-shrink:0;
+}
+
+#toolsPanel{overflow-y:auto;padding:16px;background:var(--bg-main)}
+dialog{
+  background:var(--bg-card);color:var(--text);
+  border:1px solid var(--border-light);border-radius:8px;
+  padding:16px;
+}
+dialog label{display:block;margin:8px 0}
+dialog input,dialog select{
+  padding:6px 8px;border-radius:5px;
+  border:1px solid var(--border);background:var(--bg-input);
+}
+.dialog-header{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:10px;flex-wrap:wrap;
+  border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:12px;
+}
+.dialog-header-actions{
+  display:flex;align-items:center;gap:8px;margin-left:auto;
+}
+.dialog-footer{
+  display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;
+  border-top:1px solid var(--border);padding-top:12px;margin-top:14px;
+}
+.lib-card{
+  background:var(--bg-input);border:1px solid var(--border);
+  border-radius:6px;padding:10px 12px;margin-bottom:8px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.manual-bar[hidden]{display:none!important}
+.manual-bar{
+  background:var(--bg-input);border:1px solid var(--border);
+  border-radius:6px;padding:10px 12px;margin:8px 0;
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+}
+#storage{font-size:11px;color:var(--muted);margin:0}
+
+@media(max-width:960px){
+  .deck-grid,.bottom-grid{grid-template-columns:1fr}
+  body{height:auto;overflow:auto}
+}
+
+:root{--blue:#21a7aa;--blue-dark:#087f83;--blue-soft:rgba(8,127,131,.16)}
+body.light{--bg-deep:#e2eeee;--bg-main:#f0f7f7;--bg-card:#fff;--bg-input:#f6faf9;--bg-hover:#e1f0ef;--border:#cbdedd;--border-light:#aacdcb;--text:#183536;--muted:#526e70;--blue:#087f83}
+@media(max-width:600px){.menubar{height:auto;flex-wrap:wrap;padding:8px;gap:6px}.menu-links{flex-wrap:wrap}.tabbar{overflow-x:auto}.app-body{overflow:auto}.rail{flex-shrink:0}.workspace{min-width:0}button{min-height:32px}}
+
+/* Modern dashboard */
+body{font-size:14px}.menubar{min-height:48px;height:auto;padding:8px 16px}.menubar strong{font-size:15px}.tabbar{height:42px}.workspace{padding:20px;gap:16px;scrollbar-gutter:stable}.mzap-card,dialog{border-radius:16px}.mzap-card{box-shadow:0 3px 14px #0000000a}.rail-btn{border-radius:12px}.section-head h1{font-size:25px}button{border-radius:9px}.norm-panel{background:var(--bg-card);border:1px solid var(--border);border-radius:18px;padding:18px;box-shadow:0 4px 20px #0000000a;min-width:0}.norm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.norm-head h2{margin:0;font-size:18px}.norm-kicker{font-size:10px;letter-spacing:1.6px;color:var(--blue);font-weight:700}.norm-overview{display:flex;gap:20px;align-items:center;margin:16px 0}.norm-ring{--pct:0%;width:92px;height:92px;flex:none;border-radius:50%;background:conic-gradient(var(--blue) var(--pct),var(--border) 0);display:grid;place-items:center}.norm-ring span{background:var(--bg-card);border-radius:50%;width:76px;height:76px;display:grid;place-items:center;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums}.norm-main{flex:1;min-width:0}.norm-phase{font-size:15px;font-weight:650;overflow-wrap:anywhere}.norm-summary{font-size:12px;color:var(--muted);margin:5px 0 8px;overflow-wrap:anywhere}.norm-panel progress{appearance:none;width:100%;height:12px;border:0;border-radius:20px;background:var(--border);overflow:hidden;display:block}.norm-panel progress::-webkit-progress-bar{background:var(--border);border-radius:20px}.norm-panel progress::-webkit-progress-value{background:linear-gradient(90deg,#087f83,#29b9ad);border-radius:20px;transition:width .2s}.norm-panel progress::-moz-progress-bar{background:#087f83;border-radius:20px}.norm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.norm-metric{background:var(--bg-input);border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0}.norm-metric small{display:block;color:var(--muted);font-size:11px}.norm-metric b{font-size:23px;font-variant-numeric:tabular-nums;display:block}.norm-metric em{font-size:11px;color:var(--muted);font-style:normal}.norm-metric[data-kind=good] b{color:#16866b}body:not(.light) .norm-metric[data-kind=good] b{color:#54d5ae}.norm-metric[data-kind=warn] b{color:#b57a18}.norm-metric[data-kind=bad] b{color:var(--red)}.norm-log{max-height:180px;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;background:var(--bg-input);border-radius:10px;padding:8px;margin-top:8px;font-size:12px;overflow-wrap:anywhere}.norm-log div{padding:6px;border-bottom:1px solid var(--border)}.norm-panel details{margin-top:12px}.norm-panel summary{cursor:pointer;font-weight:600}.norm-panel progress:focus-visible{outline:2px solid var(--blue)}.norm-current{color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:8px}.norm-panel .norm-log:empty:before{content:'Nessuna modifica registrata';color:var(--muted)}@media(max-width:600px){.workspace{padding:10px}.norm-panel{padding:12px}.norm-overview{gap:10px}.norm-ring{width:72px;height:72px}.norm-ring span{width:60px;height:60px;font-size:18px}.norm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-body{grid-template-columns:54px minmax(0,1fr)}.rail-btn{width:48px}.norm-head h2{font-size:16px}}
+
+.multi-flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}.multi-step{border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 16%,transparent);border-radius:12px;padding:12px;min-width:0}.multi-step header{display:flex;justify-content:space-between;gap:8px;font-size:12px}.multi-step strong{display:block;font-size:24px;color:#087f83;margin:8px 0}.multi-step progress{width:100%;height:9px;accent-color:#087f83}.multi-step small{display:block;opacity:.8;margin-top:6px;overflow-wrap:anywhere}.multi-step[data-active=true]{outline:2px solid #087f83;outline-offset:-2px}.multi-step progress:not([value]){accent-color:#087f83}.norm-log{max-height:230px;overflow:auto;scrollbar-gutter:stable}.multi-note{font-size:11px;opacity:.8;margin:4px 0 12px}
+</style>
+<style>
+.norm-panel{border-radius:8px;padding:12px}.norm-overview{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:10px 0}.norm-ring{width:auto;height:auto;background:none;border-radius:0;display:block;text-align:right}.norm-ring span{display:inline;background:none;font-size:19px;width:auto;height:auto}.norm-panel progress{height:16px;border-radius:4px}.norm-panel progress::-webkit-progress-value,.norm-panel progress::-webkit-progress-bar{border-radius:4px}.multi-flow{display:flex;flex-direction:column;gap:5px}.multi-step{display:grid;grid-template-columns:minmax(145px,1fr) 65px minmax(100px,2fr);align-items:center;gap:6px;padding:6px 8px;border-radius:4px}.multi-step strong{font-size:14px;margin:0;text-align:right}.multi-step small{grid-column:1/-1;margin:0}.multi-step progress{height:10px}.linear-stats{display:grid;grid-template-columns: minmax(180px,1fr) minmax(200px,1.3fr);gap:8px;margin:10px 0}.linear-numbers{display:grid;grid-template-columns:1fr 1fr;gap:5px}.linear-numbers div,.linear-chart{background:var(--bg-input);border:1px solid var(--border);padding:8px}.linear-numbers small,.linear-chart small{display:block;color:var(--muted);font-size:11px}.linear-numbers b{font-size:19px;font-variant-numeric:tabular-nums}.linear-chart svg{width:100%;height:100px;display:block}.norm-metric{border-radius:4px;padding:6px}.norm-metric b{font-size:18px}.norm-log{max-height:160px;overflow:auto}@media(max-width:600px){.linear-stats{grid-template-columns:1fr}.multi-step{grid-template-columns:1fr 60px}.multi-step progress{grid-column:1/-1}.norm-ring{width:auto;height:auto}.norm-ring span{width:auto;height:auto}}
+</style></head>
+<body class="light">
+
+<!-- TOP WINDOW MENU -->
+<div class="menubar">
+  <strong>🎛 MusicStudio • 1.9e HTML</strong>
+  <div class="menu-links">
+    <button id="menuAdd">File</button><button id="changeFolder">Cambia cartella</button>
+    <button id="menuOffline">Librerie Offline</button>
+    <button id="menuTheme">Tema</button>
+    <button id="menuTools">Strumenti</button>
+  </div>
+  <span style="margin-left:auto;font-size:11px" id="bridgeStatus" role="status">Local Engine Ready</span>
+</div>
+
+<!-- TAB BAR -->
+<div class="tabbar">
+  <div class="tab active" id="libraryTab">Players <span style="opacity:.6">✕</span></div>
+  <div class="tab" id="toolsTab">Strumenti Audio &amp; ID3</div>
+  <div class="tab-sub" id="tabCurrentTrack">Players: stream1 (Locale)</div>
+</div>
+
+<!-- MAIN APP CONTAINER -->
+<div class="app-body" id="mainShell">
+  <!-- ICON RAIL -->
+  <nav class="rail" aria-label="Menu principale">
+    <button class="rail-btn active" id="railPlayers"><span class="ico">💿</span><span>Players</span></button>
+    <button class="rail-btn" id="all"><span class="ico">🗄</span><span>Libreria</span></button>
+    <button class="rail-btn" id="folder"><span class="ico">📁</span><span>Cartella</span></button>
+    <button class="rail-btn" id="offlineLibBtn"><span class="ico">📚</span><span>Archivi</span></button>
+    <button class="rail-btn" id="save"><span class="ico">≣</span><span>M3U</span></button>
+    <button class="rail-btn" id="edit"><span class="ico">✎</span><span>ID3 Tag</span></button>
+    <button class="rail-btn" id="artwork"><span class="ico">🖼</span><span>Cover</span></button>
+    <button class="rail-btn" id="rename"><span class="ico">⇄</span><span>Rinomina</span></button>
+    <button class="rail-btn" id="smartRenameBtn"><span class="ico">✨</span><span>Batch</span></button>
+    <button class="rail-btn" id="persist"><span class="ico">💾</span><span>Salva</span></button>
+    <button class="rail-btn" id="theme"><span class="ico">◐</span><span>Tema</span></button>
+  </nav>
+
+  <!-- WORKSPACE -->
+  <main class="workspace" id="workspace">
+    <div class="section-head">
+      <h1>Studio musicale</h1>
+      <div class="head-actions">
+        <button id="openOfflineMgr" title="Gestisci librerie salvate offline">📚 Librerie Offline</button>
+        <button id="sendTrack" title="Invia brano agli strumenti audio">↗ Elabora brano</button>
+        <button id="sendQueue" title="Invia playlist agli strumenti audio">↗ Elabora playlist</button>
+        <button class="primary" id="add">＋ Aggiungi file</button>
+      </div>
+    </div>
+
+<section id="normMonitor" class="norm-panel"><div class="norm-head"><div><div class="norm-kicker">MONITOR ATTIVITÀ</div><h2>Normalizzazione metadati</h2></div><button class="primary" id="normOpen">Apri controllo</button></div><div class="norm-overview"><div class="norm-ring" id="normRing"><span id="normPct">0%</span></div><div class="norm-main"><div class="norm-phase" id="normPhase">In attesa</div><div class="norm-summary" id="normSummary" aria-live="polite"></div><progress aria-label="Avanzamento elaborazione" id="normProgress" value="0" max="1"></progress><div class="norm-current" id="normCurrent"></div></div></div><div class="norm-grid"><div class="norm-metric" data-kind=""><small>Elaborati</small><b id="norm_done">0</b><em id="norm_donePct">—</em></div><div class="norm-metric" data-kind=""><small>In attesa</small><b id="norm_pending">0</b><em id="norm_pendingPct">—</em></div><div class="norm-metric" data-kind="good"><small>Concordanti</small><b id="norm_certain">0</b><em id="norm_certainPct">—</em></div><div class="norm-metric" data-kind="warn"><small>Da verificare</small><b id="norm_review">0</b><em id="norm_reviewPct">—</em></div><div class="norm-metric" data-kind=""><small>Selezionati</small><b id="norm_selected">0</b><em id="norm_selectedPct">—</em></div><div class="norm-metric" data-kind="good"><small>Salvati nel catalogo</small><b id="norm_saved">0</b><em id="norm_savedPct">—</em></div><div class="norm-metric" data-kind="bad"><small>Non salvati</small><b id="norm_failed">0</b><em id="norm_failedPct">—</em></div></div><details><summary>Registro modifiche</summary><div tabindex="0" class="norm-log" id="normLog"></div></details></section>
+    <!-- FILTER PILLS -->
+    <div class="pill-bar">
+      <button class="pill active" id="pillAll">Tutti <span class="badge-cnt" id="cntAll">0</span></button>
+      <button class="pill" id="pillFav">☆ Preferiti <span class="badge-cnt" id="cntFav">0</span></button>
+      <button class="pill" id="pillQueue">♫ Playlist <span class="badge-cnt" id="cntQueue">0</span></button>
+      <button class="pill" id="pillArt">🖼 Con copertina <span class="badge-cnt" id="cntArt">0</span></button>
+      <select id="folderFilter" style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:12px">
+        <option value="">Tutte le cartelle</option>
+      </select>
+      <span id="storage"></span>
+    </div>
+
+    <!-- TWO MZAP DECK CARDS -->
+    <div class="deck-grid">
+      <!-- DECK 1: MAIN PLAYER & STEREO dB VU METER -->
+      <section class="mzap-card">
+        <div class="card-grip">⋮⋮</div>
+        <div class="card-title-row">
+          <div class="card-name">
+            <button class="star-btn" id="favBtn" title="Segna brano come preferito">☆</button>
+            <span id="now">Nessun brano selezionato</span>
+          </div>
+        </div>
+
+        <div class="badges-row">
+          <span class="tag-badge tag-blue">♫ Playlist</span>
+          <span class="tag-badge tag-green" id="playStateBadge">Stopped</span>
+          <span class="tag-badge tag-red" id="muteStateBadge" hidden>Muted</span>
+        </div>
+
+        <div class="stream-url" id="streamPath">local://musicmatch-workshop/library</div>
+        <button class="edit-link" id="quickEdit">✎ <span id="saveStateLabel">Modifica metadati</span></button>
+
+        <!-- STEREO VU METER -48 .. 0 dB -->
+        <div class="vu-wrap">
+          <div class="vu-scale">
+            <span>-48</span><span>-36</span><span>-24</span><span>-18</span><span>-12</span><span>-6</span><span>0</span>
+          </div>
+          <canvas id="viz" width="600" height="24"></canvas>
+        </div>
+
+        <div class="seek-row">
+          <span id="clock">00:00 / 00:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione brano">
+        </div>
+
+        <!-- TRANSPORT CONTROLS -->
+        <div class="transport-grid">
+          <button class="t-btn" id="prev" title="Precedente">|◁</button>
+          <button class="t-btn play-main" id="play" title="Riproduci / Pausa (Spazio)">▶</button>
+          <button class="t-btn" id="stop" title="Stop">□</button>
+          <button class="t-btn" id="next" title="Successivo">▷|</button>
+        </div>
+
+        <div class="mode-row">
+          <div class="mode-btns">
+            <button id="shuffle" title="Casuale">⇄</button>
+            <button id="repeat" title="Ripeti brano">↻</button>
+          </div>
+          <div class="live-pill"><span class="live-dot"></span> Local Audio</div>
+        </div>
+
+        <!-- VOLUME dB -->
+        <div class="vol-block">
+          <div class="vol-head">
+            <span>VOLUME</span>
+            <span class="vol-db" id="volDb">-1.9 dB</span>
+          </div>
+          <div class="vol-controls">
+            <button class="mute-btn" id="muteBtn" title="Muto (M)">🔊</button>
+            <input id="volume" type="range" min="0" max="1" step=".01" value=".8" aria-label="Volume">
+          </div>
+        </div>
+      </section>
+
+      <!-- DECK 2: 10-BAND GRAPHIC EQ & TRACK INSPECTOR -->
+      <section class="mzap-card">
+        <div class="card-grip">⋮⋮</div>
+        <div class="card-title-row">
+          <div class="card-name">
+            <span>🎛 Equalizzatore Grafico &amp; Output</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <select id="preset" style="background:var(--bg-input);border:1px solid var(--border);border-radius:5px;padding:4px 8px;font-size:12px" aria-label="Preset equalizzatore">
+              <option>Flat</option>
+              <option>Rock</option>
+              <option>Jazz</option>
+              <option>Bassi</option>
+              <option>Classica</option>
+            </select>
+            <button id="reset" style="padding:4px 8px;font-size:12px">Reset</button>
+          </div>
+        </div>
+
+        <div class="badges-row">
+          <span class="tag-badge tag-blue">10-Band Peaking EQ</span>
+          <span class="tag-badge tag-green">WebAudio Stereo DSP</span>
+        </div>
+
+        <div class="eq-grid" id="eq"></div>
+
+        <div class="meta-preview">
+          <div class="cover-box">
+            <img id="cover" alt="Copertina" hidden>
+            <span id="coverFallback">♫</span>
+          </div>
+          <div class="meta-text">
+            <strong id="infoTitle">Nessun brano selezionato</strong>
+            <small id="info">Importa file audio o trascinali nella finestra</small>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- LIBRARY TABLE & PLAYLIST QUEUE -->
+    <div class="bottom-grid">
+      <section class="panel-box">
+        <div class="panel-toolbar">
+          <strong>Libreria</strong>
+          <input id="search" placeholder="Filtra titolo, artista, album, genere…">
+          <button id="queueAll">Aggiungi visibili</button>
+          <button id="clear">Svuota</button> <button id="cacheClean">Pulisci cache</button> <button id="listCheck">Controllo liste</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:42px">#</th>
+                <th class="sortable" data-sort="title">Titolo ⇅</th>
+                <th class="sortable" data-sort="artist">Artista ⇅</th>
+                <th class="sortable" data-sort="album">Album / Cartella ⇅</th>
+                <th style="width:74px">Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel-box">
+        <div class="panel-toolbar" style="justify-content:space-between">
+          <strong>Coda Playlist</strong>
+          <button id="queueClear" style="padding:4px 8px;font-size:11px">Svuota coda</button>
+        </div>
+        <div class="queue-list" id="queue"></div>
+      </aside>
+    </div>
+
+    <input id="artInput" type="file" accept="image/jpeg,image/png" hidden>
+    <input hidden type="file" id="files" multiple accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.wma,.aac">
+    <input hidden type="file" id="dirs" webkitdirectory multiple>
+  </main>
+
+  <!-- INTEGRATED AUDIO TOOLS IFRAME -->
+  <section id="toolsPanel" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <strong>Strumenti Audio &amp; Editor ID3v2.3</strong>
+      <button class="primary" id="backToPlayers">✕ Chiudi e torna ai Players</button>
+    </div>
+    <iframe title="Strumenti MP3 Workshop" id="workshop" style="width:100%;height:1450px;border:1px solid var(--border);border-radius:8px" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;it&quot;&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;title&gt;MP3 Workshop 2.8&lt;/title&gt;&lt;style&gt; *{box-sizing:border-box}body{--bg:#1d2129;--panel:#232832;--fg:#e6e9ef;--accent:#569cf8;background:var(--bg);color:var(--fg);font:15px system-ui;margin:auto;max-width:1250px;padding:24px}body.light{--bg:#f1f3f7;--panel:white;--fg:#1c212b;--accent:#3b7dd8}header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:24px}section{background:var(--panel);padding:20px;border-radius:10px;margin:16px 0;border:1px solid rgba(128,128,128,.25)}button,input,select{font:inherit}button{background:var(--accent);color:#0f141c;font-weight:600;border:0;border-radius:6px;padding:10px 14px;cursor:pointer}button.sec{background:rgba(128,128,128,.25);color:inherit}button:disabled{opacity:.5}input,select{max-width:100%;padding:8px;border-radius:5px;border:1px solid rgba(128,128,128,.35);background:rgba(0,0,0,.15);color:inherit}label{display:block;margin:12px 0}audio{width:100%}canvas{width:100%;height:100px}small{opacity:.8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}a{color:var(--accent)} &lt;/style&gt;&lt;header&gt;&lt;h1&gt;♫ Strumenti audio &lt;small&gt;2.8&lt;/small&gt;&lt;/h1&gt;&lt;div style=&quot;display:flex;gap:8px&quot;&gt;&lt;button id=&quot;theme&quot; class=&quot;sec&quot;&gt;Tema&lt;/button&gt;&lt;button id=&quot;closeFrame&quot;&gt;✕ Chiudi strumenti&lt;/button&gt;&lt;/div&gt;&lt;/header&gt;&lt;section&gt;&lt;b&gt;Archivio audio&lt;/b&gt;&lt;label&gt;Seleziona un brano &lt;input id=&quot;file&quot; type=&quot;file&quot; accept=&quot;audio/*,.wma,.flac&quot;&gt;&lt;/label&gt;&lt;audio id=&quot;player&quot; controls&gt;&lt;/audio&gt;&lt;canvas id=&quot;wave&quot; width=&quot;800&quot; height=&quot;100&quot;&gt;&lt;/canvas&gt;&lt;p id=&quot;info&quot;&gt;Nessun file selezionato&lt;/p&gt;&lt;/section&gt;&lt;section&gt;&lt;b&gt;Strumenti audio&lt;/b&gt;&lt;div class=&quot;grid&quot;&gt;&lt;label&gt;Operazione&lt;select id=&quot;mode&quot;&gt;&lt;option value=&quot;convert&quot;&gt;Converti WAV&lt;/option&gt;&lt;option value=&quot;normalize&quot;&gt;Normalizza picco&lt;/option&gt;&lt;option value=&quot;trim&quot;&gt;Taglia audio&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;label&gt;Inizio (s)&lt;input id=&quot;start&quot; type=&quot;number&quot; min=&quot;0&quot; step=&quot;0.01&quot; value=&quot;0&quot;&gt;&lt;/label&gt;&lt;label&gt;Fine (s)&lt;input id=&quot;end&quot; type=&quot;number&quot; min=&quot;0&quot; step=&quot;0.01&quot;&gt;&lt;/label&gt;&lt;label&gt;Picco (dBFS)&lt;input id=&quot;peak&quot; type=&quot;number&quot; min=&quot;-60&quot; max=&quot;0&quot; step=&quot;0.1&quot; value=&quot;-1&quot;&gt;&lt;/label&gt;&lt;/div&gt;&lt;div style=&quot;display:flex;gap:8px;flex-wrap:wrap&quot;&gt;&lt;button id=&quot;run&quot; disabled&gt;Elabora e salva WAV&lt;/button&gt;&lt;button id=&quot;closeAfterSingle&quot; class=&quot;sec&quot; hidden&gt;✕ Chiudi&lt;/button&gt;&lt;/div&gt;&lt;p id=&quot;status&quot; role=&quot;status&quot;&gt;&lt;/p&gt;&lt;a id=&quot;download&quot; hidden&gt;Scarica il risultato&lt;/a&gt;&lt;/section&gt;&lt;section&gt;&lt;b&gt;Elaborazione multipla nel browser&lt;/b&gt;&lt;p&gt;Elaborazione locale senza server. WAV sempre disponibile; altri formati dipendono dal browser.&lt;/p&gt;&lt;label&gt;File multipli &lt;input id=&quot;batch&quot; multiple accept=&quot;audio/*,.wma,.flac&quot;&gt;&lt;/label&gt;&lt;div class=&quot;grid&quot;&gt;&lt;label&gt;Formato &lt;select id=&quot;fmt&quot;&gt;&lt;option&gt;wav&lt;/option&gt;&lt;option value=&quot;webm&quot;&gt;webm (Opus, se supportato)&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;label&gt;Bitrate Opus &lt;select id=&quot;br&quot;&gt;&lt;option&gt;128&lt;/option&gt;&lt;option&gt;192&lt;/option&gt;&lt;option&gt;256&lt;/option&gt;&lt;option&gt;320&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;label&gt;Normalizzazione &lt;select id=&quot;norm&quot;&gt;&lt;option value=&quot;none&quot;&gt;Nessuna&lt;/option&gt;&lt;option value=&quot;peak&quot;&gt;Picco -1 dBFS&lt;/option&gt;&lt;/select&gt;&lt;/label&gt;&lt;/div&gt;&lt;label&gt;Cartella musicale &lt;input id=&quot;folder&quot; type=&quot;file&quot; webkitdirectory multiple&gt;&lt;/label&gt;&lt;div style=&quot;display:flex;gap:8px;flex-wrap:wrap&quot;&gt;&lt;button id=&quot;duplicates&quot; class=&quot;sec&quot;&gt;Cerca duplicati esatti&lt;/button&gt;&lt;button id=&quot;batchrun&quot;&gt;Elabora coda&lt;/button&gt;&lt;button id=&quot;closeAfterBatch&quot; class=&quot;sec&quot; hidden&gt;✕ Chiudi&lt;/button&gt;&lt;/div&gt;&lt;pre id=&quot;dupes&quot; style=&quot;white-space:pre-wrap&quot;&gt;&lt;/pre&gt;&lt;p id=&quot;batchstatus&quot; role=&quot;status&quot;&gt;&lt;/p&gt;&lt;div id=&quot;results&quot;&gt;&lt;/div&gt;&lt;/section&gt;&lt;small&gt;Elaborazione locale · WAV PCM 16 bit · Formati in ingresso secondo il browser · Nessun caricamento online&lt;/small&gt;&lt;script&gt;
+const $=id=&gt;document.getElementById(id);let buffer,sourceURL,resultURL,filename,serial=0;
+const closeParent=()=&gt;window.parent.postMessage(&#x27;closeTools&#x27;,&#x27;*&#x27;);
+$(&#x27;closeFrame&#x27;).onclick=closeParent;
+$(&#x27;closeAfterSingle&#x27;).onclick=closeParent;
+$(&#x27;closeAfterBatch&#x27;).onclick=closeParent;
+$(&#x27;theme&#x27;).onclick=()=&gt;document.body.classList.toggle(&#x27;light&#x27;);$(&#x27;file&#x27;).onchange=async()=&gt;{const f=$(&#x27;file&#x27;).files[0];if(!f)return;const token=++serial;buffer=null;$(&#x27;run&#x27;).disabled=true;$(&#x27;download&#x27;).hidden=true;$(&#x27;closeAfterSingle&#x27;).hidden=true;if(sourceURL)URL.revokeObjectURL(sourceURL);sourceURL=URL.createObjectURL(f);$(&#x27;player&#x27;).src=sourceURL;filename=f.name;$(&#x27;status&#x27;).textContent=&#x27;Decodifica…&#x27;;let ctx;try{ctx=new AudioContext();const b=await ctx.decodeAudioData(await f.arrayBuffer());if(token!==serial)return;buffer=b;$(&#x27;end&#x27;).value=b.duration.toFixed(3);$(&#x27;info&#x27;).textContent=f.name+&#x27; · &#x27;+b.duration.toFixed(2)+&#x27; s · &#x27;+b.sampleRate+&#x27; Hz · &#x27;+b.numberOfChannels+&#x27; canali&#x27;;const c=$(&#x27;wave&#x27;),g=c.getContext(&#x27;2d&#x27;),d=b.getChannelData(0);g.clearRect(0,0,c.width,c.height);g.strokeStyle=&#x27;#569cf8&#x27;;g.beginPath();for(let x=0;x&lt;c.width;x++){let p=0;for(let j=Math.floor(x*d.length/c.width);j&lt;Math.floor((x+1)*d.length/c.width);j++)p=Math.max(p,Math.abs(d[j]));g.moveTo(x,50-p*48);g.lineTo(x,50+p*48)}g.stroke();$(&#x27;run&#x27;).disabled=false;$(&#x27;status&#x27;).textContent=&#x27;Pronto&#x27;}catch(e){if(token===serial)$(&#x27;status&#x27;).textContent=&#x27;Formato non decodificabile: &#x27;+e.message}finally{if(ctx)await ctx.close()}};
+$(&#x27;run&#x27;).onclick=()=&gt;{try{const b=buffer,m=$(&#x27;mode&#x27;).value,r=b.sampleRate,ch=b.numberOfChannels;let a=0,z=b.length,gain=1;if(m===&#x27;trim&#x27;){a=Math.round(Number($(&#x27;start&#x27;).value)*r);z=Math.min(b.length,Math.round(Number($(&#x27;end&#x27;).value||b.duration)*r));if(!Number.isFinite(a)||!Number.isFinite(z)||a&lt;0||z&lt;=a)throw Error(&#x27;Intervallo non valido&#x27;)}const data=Array.from({length:ch},(_,i)=&gt;b.getChannelData(i));if(m===&#x27;normalize&#x27;){const db=Number($(&#x27;peak&#x27;).value);if(!Number.isFinite(db)||db&gt;0||db&lt; -60)throw Error(&#x27;Picco non valido&#x27;);let p=0;for(const d of data)for(let i=a;i&lt;z;i++)p=Math.max(p,Math.abs(d[i]));if(p)gain=10**(db/20)/p}const n=(z-a)*ch*2;if(n&gt;0xffffffff-36)throw Error(&#x27;File troppo grande&#x27;);const v=new DataView(new ArrayBuffer(44+n));const str=(o,s)=&gt;{for(let i=0;i&lt;s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};str(0,&#x27;RIFF&#x27;);v.setUint32(4,36+n,true);str(8,&#x27;WAVE&#x27;);str(12,&#x27;fmt &#x27;);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,r,true);v.setUint32(28,r*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);str(36,&#x27;data&#x27;);v.setUint32(40,n,true);let o=44;for(let i=a;i&lt;z;i++)for(const d of data){const s=Math.max(-1,Math.min(1,d[i]*gain));v.setInt16(o,Math.round(s*(s&lt;0?32768:32767)),true);o+=2}if(resultURL)URL.revokeObjectURL(resultURL);resultURL=URL.createObjectURL(new Blob([v],{type:&#x27;audio/wav&#x27;}));const link=$(&#x27;download&#x27;);link.href=resultURL;link.download=filename.replace(/\.[^.]+$/,&#x27;&#x27;)+&#x27;_&#x27;+m+&#x27;.wav&#x27;;link.hidden=false;$(&#x27;closeAfterSingle&#x27;).hidden=false;$(&#x27;status&#x27;).textContent=&#x27;Elaborazione completata&#x27;;link.click()}catch(e){$(&#x27;status&#x27;).textContent=e.message}};
+$(&#x27;batchrun&#x27;).onclick=async()=&gt;{const files=selected();$(&#x27;results&#x27;).replaceChildren();$(&#x27;batchrun&#x27;).disabled=true;$(&#x27;closeAfterBatch&#x27;).hidden=true;const ctx=new AudioContext();try{for(const f of files){$(&#x27;batchstatus&#x27;).textContent=f.name;try{const b=await ctx.decodeAudioData(await f.arrayBuffer());let peak=0;for(let c=0;c&lt;b.numberOfChannels;c++)for(const x of b.getChannelData(c))peak=Math.max(peak,Math.abs(x));const gain=$(&#x27;norm&#x27;).value===&#x27;peak&#x27;&amp;&amp;peak?0.89125/peak:1;const blob=$(&#x27;fmt&#x27;).value===&#x27;wav&#x27;?wav(b,gain):await opus(b,gain,ctx);const a=document.createElement(&#x27;a&#x27;);a.href=URL.createObjectURL(blob);a.download=f.name.replace(/\.[^.]+$/,&#x27;&#x27;)+&#x27;.&#x27;+$(&#x27;fmt&#x27;).value;a.textContent=&#x27;Scarica &#x27;+a.download;const p=document.createElement(&#x27;p&#x27;);p.append(a);$(&#x27;results&#x27;).append(p)}catch(e){const p=document.createElement(&#x27;p&#x27;);p.textContent=f.name+&#x27;: &#x27;+e.message;$(&#x27;results&#x27;).append(p)}}$(&#x27;batchstatus&#x27;).textContent=&#x27;Coda terminata&#x27;;$(&#x27;closeAfterBatch&#x27;).hidden=false}finally{await ctx.close();$(&#x27;batchrun&#x27;).disabled=false}};
+function wav(b,gain){const ch=b.numberOfChannels,n=b.length*ch*2,v=new DataView(new ArrayBuffer(44+n));for(const [o,t] of [[0,&#x27;RIFF&#x27;],[8,&#x27;WAVE&#x27;],[12,&#x27;fmt &#x27;],[36,&#x27;data&#x27;]])for(let i=0;i&lt;t.length;i++)v.setUint8(o+i,t.charCodeAt(i));for(const [o,x] of [[4,36+n],[16,16],[24,b.sampleRate],[28,b.sampleRate*ch*2],[40,n]])v.setUint32(o,x,true);for(const [o,x] of [[20,1],[22,ch],[32,ch*2],[34,16]])v.setUint16(o,x,true);const d=Array.from({length:ch},(_,i)=&gt;b.getChannelData(i));let o=44;for(let i=0;i&lt;b.length;i++)for(const a of d){v.setInt16(o,Math.max(-32768,Math.min(32767,Math.round(a[i]*gain*32767))),true);o+=2}return new Blob([v],{type:&#x27;audio/wav&#x27;})}
+async function opus(b,gain,ctx){const mimeType=&#x27;audio/webm;codecs=opus&#x27;;if(!MediaRecorder.isTypeSupported(mimeType))throw Error(&#x27;Opus non supportato&#x27;);await ctx.resume();const src=ctx.createBufferSource(),g=ctx.createGain(),dest=ctx.createMediaStreamDestination();src.buffer=b;g.gain.value=gain;src.connect(g).connect(dest);const rec=new MediaRecorder(dest.stream,{mimeType,audioBitsPerSecond:Number($(&#x27;br&#x27;).value)*1000});const chunks=[];return new Promise((resolve,reject)=&gt;{rec.ondataavailable=e=&gt;chunks.push(e.data);rec.onerror=e=&gt;reject(e.error);rec.onstop=()=&gt;resolve(new Blob(chunks,{type:mimeType}));src.onended=()=&gt;rec.stop();rec.start();src.start()})}
+const selected=()=&gt;[...$(&#x27;batch&#x27;).files,...$(&#x27;folder&#x27;).files].filter(f=&gt;f.type.startsWith(&#x27;audio/&#x27;)||/\.(mp3|wav|flac|ogg|m4a|aac|wma|opus|aiff)$/i.test(f.name));
+$(&#x27;duplicates&#x27;).onclick=async()=&gt;{const out=$(&#x27;dupes&#x27;);out.textContent=&#x27;Analisi…&#x27;;try{const groups=new Map();for(const f of selected()){const a=groups.get(f.size)||[];a.push(f);groups.set(f.size,a)}const hashes=new Map();for(const a of groups.values()){if(a.length&lt;2)continue;for(const f of a){if(f.size&gt;200*1024*1024)continue;const h=Array.from(new Uint8Array(await crypto.subtle.digest(&#x27;SHA-256&#x27;,await f.arrayBuffer()))).map(x=&gt;x.toString(16).padStart(2,&#x27;0&#x27;)).join(&#x27;&#x27;);const list=hashes.get(h)||[];list.push(f.webkitRelativePath||f.name);hashes.set(h,list)}}out.textContent=[...hashes.values()].filter(a=&gt;a.length&gt;1).map(a=&gt;a.join(&#x27; = &#x27;)).join(&#x27;\n&#x27;)||&#x27;Nessun duplicato esatto trovato (file fino a 200 MB).&#x27;}catch(e){out.textContent=e.message}};
+&lt;/script&gt;&lt;section&gt;&lt;h2&gt;Analisi audio locale&lt;/h2&gt;&lt;input id=&quot;analysisFiles&quot; type=&quot;file&quot; multiple accept=&quot;audio/*&quot;&gt;&lt;button id=&quot;analyze&quot;&gt;Analizza&lt;/button&gt;&lt;pre id=&quot;analysisOut&quot; style=&quot;white-space:pre-wrap&quot;&gt;&lt;/pre&gt;&lt;/section&gt;&lt;script&gt;
+$(&#x27;analyze&#x27;).onclick=async()=&gt;{const ctx=new AudioContext();$(&#x27;analysisOut&#x27;).textContent=&#x27;&#x27;;try{for(const f of $(&#x27;analysisFiles&#x27;).files){try{const b=await ctx.decodeAudioData(await f.arrayBuffer());let p=0,sum=0,clip=0;for(let c=0;c&lt;b.numberOfChannels;c++)for(const x of b.getChannelData(c)){p=Math.max(p,Math.abs(x));sum+=x*x;if(Math.abs(x)&gt;=0.999)clip++}const db=x=&gt;x? (20*Math.log10(x)).toFixed(2):&#x27;-∞&#x27;;$(&#x27;analysisOut&#x27;).textContent+=`${f.name}\nDurata: ${b.duration.toFixed(2)} s | Picco: ${db(p)} dBFS | RMS: ${db(Math.sqrt(sum/(b.length*b.numberOfChannels)))} dBFS | Campioni prossimi al clipping: ${clip}\n\n`}catch(e){$(&#x27;analysisOut&#x27;).textContent+=f.name+&#x27;: &#x27;+e.message+&#x27;\n&#x27;}}}finally{await ctx.close()}};
+&lt;/script&gt;&lt;section&gt;&lt;h2&gt;Editor MP3 ID3&lt;/h2&gt;&lt;input id=&quot;tagfile&quot; type=&quot;file&quot; accept=&quot;.mp3&quot;&gt;&lt;div class=&quot;grid&quot;&gt;&lt;label&gt;Titolo&lt;input id=&quot;tt&quot;&gt;&lt;/label&gt;&lt;label&gt;Artista&lt;input id=&quot;ta&quot;&gt;&lt;/label&gt;&lt;label&gt;Album&lt;input id=&quot;tl&quot;&gt;&lt;/label&gt;&lt;label&gt;Anno&lt;input id=&quot;ty&quot;&gt;&lt;/label&gt;&lt;label&gt;Genere&lt;input id=&quot;tg&quot;&gt;&lt;/label&gt;&lt;/div&gt;&lt;label&gt;Copertina JPEG/PNG&lt;input id=&quot;cover&quot; type=&quot;file&quot; accept=&quot;image/jpeg,image/png&quot;&gt;&lt;/label&gt;&lt;button id=&quot;tagsave&quot;&gt;Salva copia MP3&lt;/button&gt; &lt;button id=&quot;closeAfterTag&quot; class=&quot;sec&quot; hidden&gt;✕ Chiudi&lt;/button&gt;&lt;p id=&quot;tagstatus&quot;&gt;&lt;/p&gt;&lt;small&gt;Riscrive il tag ID3v2.3 con i campi indicati; gli altri campi ID3v2 non vengono conservati. Audio invariato.&lt;/small&gt;&lt;/section&gt;&lt;section&gt;&lt;h2&gt;Catalogo locale&lt;/h2&gt;&lt;button id=&quot;catalogadd&quot;&gt;Archivia file selezionati&lt;/button&gt; &lt;button id=&quot;catalogshow&quot;&gt;Mostra catalogo&lt;/button&gt; &lt;button id=&quot;catalogexport&quot;&gt;Esporta JSON&lt;/button&gt;&lt;pre id=&quot;catalogout&quot; style=&quot;white-space:pre-wrap&quot;&gt;&lt;/pre&gt;&lt;/section&gt;&lt;script&gt;
+const enc=new TextEncoder();const sync=n=&gt;Uint8Array.of((n&gt;&gt;&gt;21)&amp;127,(n&gt;&gt;&gt;14)&amp;127,(n&gt;&gt;&gt;7)&amp;127,n&amp;127);const be=n=&gt;Uint8Array.of(n&gt;&gt;&gt;24,n&gt;&gt;&gt;16,n&gt;&gt;&gt;8,n);const join=(...a)=&gt;{const b=new Uint8Array(a.reduce((n,x)=&gt;n+x.length,0));let o=0;for(const x of a){b.set(x,o);o+=x.length}return b};const frame=(id,b)=&gt;join(enc.encode(id),be(b.length),Uint8Array.of(0,0),b);function textframe(id,t){const b=new Uint8Array(3+t.length*2);b.set([1,255,254]);const v=new DataView(b.buffer);for(let i=0;i&lt;t.length;i++)v.setUint16(3+i*2,t.charCodeAt(i),true);return frame(id,b)}function saveblob(b,name){const a=document.createElement(&#x27;a&#x27;);a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=&gt;URL.revokeObjectURL(a.href),60000)}
+$(&#x27;closeAfterTag&#x27;).onclick=closeParent;
+$(&#x27;tagsave&#x27;).onclick=async()=&gt;{try{const f=$(&#x27;tagfile&#x27;).files[0];if(!f)throw Error(&#x27;Seleziona un MP3&#x27;);const a=new Uint8Array(await f.arrayBuffer());let off=0;if(a[0]===73&amp;&amp;a[1]===68&amp;&amp;a[2]===51){if(a.length&lt;10)throw Error(&#x27;Tag non valido&#x27;);off=10+((a[6]&amp;127)&lt;&lt;21)+((a[7]&amp;127)&lt;&lt;14)+((a[8]&amp;127)&lt;&lt;7)+(a[9]&amp;127);if(a[3]===4&amp;&amp;(a[5]&amp;16))off+=10}if(off&gt;=a.length||a[off]!==255||(a[off+1]&amp;224)!==224)throw Error(&#x27;Flusso MPEG non riconosciuto&#x27;);const frames=[];for(const [id,key] of [[&#x27;TIT2&#x27;,&#x27;tt&#x27;],[&#x27;TPE1&#x27;,&#x27;ta&#x27;],[&#x27;TALB&#x27;,&#x27;tl&#x27;],[&#x27;TYER&#x27;,&#x27;ty&#x27;],[&#x27;TCON&#x27;,&#x27;tg&#x27;]])if($(key).value)frames.push(textframe(id,$(key).value));const c=$(&#x27;cover&#x27;).files[0];if(c){if(![&#x27;image/jpeg&#x27;,&#x27;image/png&#x27;].includes(c.type)||c.size&gt;10000000)throw Error(&#x27;Copertina non valida o oltre 10 MB&#x27;);frames.push(frame(&#x27;APIC&#x27;,join(Uint8Array.of(0),enc.encode(c.type),Uint8Array.of(0,3,0),new Uint8Array(await c.arrayBuffer()))))}const body=join(...frames);saveblob(new Blob([enc.encode(&#x27;ID3&#x27;),Uint8Array.of(3,0,0),sync(body.length),body,a.subarray(off)],{type:&#x27;audio/mpeg&#x27;}),f.name.replace(/\.mp3$/i,&#x27;&#x27;)+&#x27;_tag.mp3&#x27;);$(&#x27;tagstatus&#x27;).textContent=&#x27;Copia generata&#x27;;$(&#x27;closeAfterTag&#x27;).hidden=false}catch(e){$(&#x27;tagstatus&#x27;).textContent=e.message}};
+function dbopen(){return new Promise((ok,no)=&gt;{const r=indexedDB.open(&#x27;MP3Workshop17&#x27;,1);r.onupgradeneeded=()=&gt;r.result.createObjectStore(&#x27;tracks&#x27;,{keyPath:&#x27;hash&#x27;});r.onsuccess=()=&gt;ok(r.result);r.onerror=()=&gt;no(r.error)})}async function records(){const db=await dbopen();return new Promise((ok,no)=&gt;{const r=db.transaction(&#x27;tracks&#x27;).objectStore(&#x27;tracks&#x27;).getAll();r.onsuccess=()=&gt;{db.close();ok(r.result)};r.onerror=()=&gt;{db.close();no(r.error)}})}$(&#x27;catalogadd&#x27;).onclick=async()=&gt;{try{const db=await dbopen();let n=0;for(const f of selected()){const hash=Array.from(new Uint8Array(await crypto.subtle.digest(&#x27;SHA-256&#x27;,await f.arrayBuffer())),x=&gt;x.toString(16).padStart(2,&#x27;0&#x27;)).join(&#x27;&#x27;);await new Promise((ok,no)=&gt;{const t=db.transaction(&#x27;tracks&#x27;,&#x27;readwrite&#x27;);t.objectStore(&#x27;tracks&#x27;).put({hash,name:f.name,size:f.size,path:f.webkitRelativePath||f.name});t.oncomplete=ok;t.onerror=()=&gt;no(t.error)});n++}db.close();$(&#x27;catalogout&#x27;).textContent=n+&#x27; file archiviati&#x27;}catch(e){$(&#x27;catalogout&#x27;).textContent=e.message}};$(&#x27;catalogshow&#x27;).onclick=async()=&gt;{try{$(&#x27;catalogout&#x27;).textContent=(await records()).map(x=&gt;x.path+&#x27; · &#x27;+x.size+&#x27; byte&#x27;).join(&#x27;\n&#x27;)||&#x27;Catalogo vuoto&#x27;}catch(e){$(&#x27;catalogout&#x27;).textContent=e.message}};$(&#x27;catalogexport&#x27;).onclick=async()=&gt;{try{saveblob(new Blob([JSON.stringify(await records(),null,2)],{type:&#x27;application/json&#x27;}),&#x27;catalogo.json&#x27;)}catch(e){$(&#x27;catalogout&#x27;).textContent=e.message}};
+&lt;/script&gt;&lt;section&gt;&lt;b&gt;Disponibilità motori&lt;/b&gt;&lt;p&gt;Inclusi: Web Audio, editor ID3v2.3 interno, IndexedDB. Non inclusi: FFmpeg WASM, LAME.js, Essentia.js, Chromaprint WASM, Browser ID3 Writer. Nessuna identificazione musicale online o LUFS. Nessuna dipendenza di rete.&lt;/p&gt;&lt;/section&gt;&lt;script&gt;window.receiveTracks=(items)=&gt;{const put=(id,files)=&gt;{const d=new DataTransfer();files.forEach(f=&gt;d.items.add(f));$(id).files=d.files};put(&#x27;batch&#x27;,items.map(t=&gt;t.file));put(&#x27;folder&#x27;,[]);put(&#x27;analysisFiles&#x27;,items.map(t=&gt;t.file));const t=items[0];if(t){put(&#x27;file&#x27;,[t.file]);$(&#x27;file&#x27;).dispatchEvent(new Event(&#x27;change&#x27;));put(&#x27;tagfile&#x27;,/\.mp3$/i.test(t.file.name)?[t.file]:[]);for(const [id,k] of [[&#x27;tt&#x27;,&#x27;title&#x27;],[&#x27;ta&#x27;,&#x27;artist&#x27;],[&#x27;tl&#x27;,&#x27;album&#x27;],[&#x27;ty&#x27;,&#x27;year&#x27;],[&#x27;tg&#x27;,&#x27;genre&#x27;]])$(id).value=t[k]&amp;&amp;t[k]!==&#x27;—&#x27;?t[k]:&#x27;&#x27;;put(&#x27;cover&#x27;,t.cover?[new File([t.cover], &#x27;cover.&#x27;+(t.cover.type===&#x27;image/png&#x27;?&#x27;png&#x27;:&#x27;jpg&#x27;),{type:t.cover.type})]:[])}$(&#x27;batchstatus&#x27;).textContent=items.length+&#x27; brani ricevuti dalla libreria&#x27;;};&lt;/script&gt;&lt;/html&gt;"></iframe>
+  </section>
+</div>
+
+<footer class="statusbar">
+  <span id="status">Importa file musicali per iniziare.</span>
+  <span>Scorciatoie: Spazio (Play/Pausa) • ↑↓ (Naviga) • Invio (Avvia) • M (Muto)</span>
+</footer>
+
+<!-- METADATA EDITOR DIALOG -->
+<dialog id="editor">
+  <form method="dialog">
+    <div class="dialog-header">
+      <h3 style="margin:0">Metadati della libreria</h3>
+      <div class="dialog-header-actions">
+        <button value="save" class="primary">Salva e chiudi</button>
+        <button value="cancel" aria-label="Chiudi">✕</button>
+      </div>
+    </div>
+    <div id="fields"></div>
+    <div class="dialog-footer">
+      <button value="cancel">Chiudi</button>
+      <button value="save" class="primary">Salva e chiudi</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- OFFLINE LIBRARIES MANAGER DIALOG -->
+<dialog id="offlineDialog" style="width:min(760px,94vw);max-height:86vh;overflow:auto">
+  <div class="dialog-header">
+    <h3 style="margin:0">📚 Gestione Librerie Offline (IndexedDB)</h3>
+    <div class="dialog-header-actions">
+      <button id="offCloseTop" aria-label="Chiudi">✕</button>
+    </div>
+  </div>
+  <p style="color:var(--muted);margin-top:0">Le librerie offline salvano nel browser (IndexedDB) file audio, metadati e copertine senza internet. Puoi anche caricare file <strong>.json</strong> esterni.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+    <input id="offName" placeholder="Nome nuova libreria (es. Set Serata, Archivio Rock…)" style="flex:1;min-width:200px">
+    <button id="offSaveBtn" class="primary">💾 Salva libreria corrente</button>
+    <button id="offExportJson">⬇ Esporta catalogo JSON</button>
+    <button id="offImportJson">⬆ Importa catalogo JSON</button>
+    <input type="file" id="offJsonFile" accept=".json" hidden>
+  </div>
+  <p id="offStatus" style="color:var(--blue);font-size:12px;font-weight:600"></p>
+  <div id="offList"></div>
+  <div class="dialog-footer">
+    <button id="offCloseBottom">✕ Chiudi</button>
+  </div>
+</dialog>
+
+<audio id="audio"></audio>
+
+<script>
+const $=id=>document.getElementById(id),a=$('audio');
+let tracks=[],queue=[],current=-1,selected=-1,shuffle=false,repeat=false;
+let ctx,filters=[],analyserL,analyserR,dataL,dataR,rafId=null;
+let filterMode='all',sortKey='',sortAsc=true,coverURL=null,lastVolume=0.8;
+
+const freqs=[32,64,125,250,500,1000,2000,4000,8000,16000];
+freqs.forEach((f,i)=>{
+  const d=document.createElement('label');
+  d.className='band';
+  d.innerHTML=`<input type="range" min="-12" max="12" value="0" step="1" id="b${i}" aria-label="${f} Hz"><span>${f>=1000?f/1000+'k':f}</span>`;
+  $('eq').append(d);
+  $('b'+i).oninput=e=>{if(filters[i])filters[i].gain.value=+e.target.value};
+});
+
+function init(){
+  if(ctx)return;
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  let node=ctx.createMediaElementSource(a);
+  freqs.forEach((f,i)=>{
+    const b=ctx.createBiquadFilter();
+    b.type='peaking';b.frequency.value=f;b.Q.value=1;b.gain.value=+$('b'+i).value;
+    node.connect(b);node=b;filters.push(b);
+  });
+  const splitter=ctx.createChannelSplitter(2);
+  analyserL=ctx.createAnalyser();analyserR=ctx.createAnalyser();
+  analyserL.fftSize=512;analyserR.fftSize=512;
+  dataL=new Float32Array(analyserL.fftSize);
+  dataR=new Float32Array(analyserR.fftSize);
+  node.connect(splitter);
+  splitter.connect(analyserL,0);
+  splitter.connect(analyserR,1);
+  node.connect(ctx.destination);
+}
+
+/* STEREO VU METER (-48 dB .. 0 dB) */
+let peakL=0,peakR=0,holdL=0,holdR=0;
+function calcDb(analyser,buf){
+  if(!analyser||a.paused)return -48;
+  analyser.getFloatTimeDomainData(buf);
+  let sum=0;
+  for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+  const rms=Math.sqrt(sum/buf.length);
+  return rms>0.00001?Math.max(-48,Math.min(0,20*Math.log10(rms))):-48;
+}
+
+function drawChannel(g,y,h,w,normLevel,peakVal){
+  const segs=80,segW=(w-(segs-1)*2)/segs;
+  for(let i=0;i<segs;i++){
+    const ratio=i/segs;
+    const active=ratio<=normLevel && normLevel>0.005;
+    const color=ratio<0.62?'#22a06b':ratio<0.85?'#c2a332':'#d94343';
+    g.fillStyle=active?color:'rgba(130,140,160,0.16)';
+    g.fillRect(i*(segW+2),y,segW,h);
+  }
+  if(peakVal>0.02){
+    const px=Math.min(w-3,Math.floor(peakVal*w));
+    g.fillStyle='#ffffff';
+    g.fillRect(px,y,2,h);
+  }
+}
+
+function draw(){
+  const c=$('viz'),g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  const normL=(calcDb(analyserL,dataL)+48)/48;
+  const normR=(calcDb(analyserR,dataR)+48)/48;
+
+  if(normL>peakL){peakL=normL;holdL=40}else if(holdL>0)holdL--;else peakL=Math.max(0,peakL-0.015);
+  if(normR>peakR){peakR=normR;holdR=40}else if(holdR>0)holdR--;else peakR=Math.max(0,peakR-0.015);
+
+  drawChannel(g,2,8,c.width,normL,peakL);
+  drawChannel(g,13,8,c.width,normR,peakR);
+
+  if(!a.paused || peakL>0.01 || peakR>0.01){
+    rafId=requestAnimationFrame(draw);
+  }else{
+    rafId=null;
+  }
+}
+
+function startMeter(){if(!rafId)rafId=requestAnimationFrame(draw)}
+
+function folderOf(t){return (t.path||t.file?.webkitRelativePath||t.file?.name||'').split('/').slice(0,-1).join('/')||'File singoli'}
+
+function updateBadges(){
+  $('cntAll').textContent=tracks.length;
+  $('cntFav').textContent=tracks.filter(t=>t.fav).length;
+  $('cntQueue').textContent=queue.length;
+  $('cntArt').textContent=tracks.filter(t=>t.cover).length;
+}
+
+function setPill(mode){
+  filterMode=mode;
+  ['pillAll','pillFav','pillQueue','pillArt'].forEach(id=>$(id).classList.remove('active'));
+  const map={all:'pillAll',fav:'pillFav',queue:'pillQueue',art:'pillArt'};
+  if(map[mode])$(map[mode]).classList.add('active');
+  render();
+}
+$('pillAll').onclick=()=>setPill('all');
+$('pillFav').onclick=()=>setPill('fav');
+$('pillQueue').onclick=()=>setPill('queue');
+$('pillArt').onclick=()=>setPill('art');
+
+document.querySelectorAll('th.sortable').forEach(th=>{
+  th.onclick=()=>{
+    const k=th.dataset.sort;
+    if(sortKey===k)sortAsc=!sortAsc;else{sortKey=k;sortAsc=true}
+    render();
+  };
+});
+
+function getVisibleIndices(){
+  const q=$('search').value.toLowerCase();
+  const folderVal=$('folderFilter').value;
+  const list=tracks.map((_,i)=>i).filter(i=>{
+    const t=tracks[i];
+    if(folderVal && folderOf(t)!==folderVal)return false;
+    if(filterMode==='fav' && !t.fav)return false;
+    if(filterMode==='queue' && !queue.includes(i))return false;
+    if(filterMode==='art' && !t.cover)return false;
+    return [t.title,t.artist,t.album,t.year,t.genre,t.file?.name||''].join(' ').toLowerCase().includes(q);
+  });
+  if(sortKey){
+    list.sort((ia,ib)=>{
+      const va=String(tracks[ia][sortKey]||'').toLowerCase();
+      const vb=String(tracks[ib][sortKey]||'').toLowerCase();
+      return sortAsc?va.localeCompare(vb,'it'):vb.localeCompare(va,'it');
+    });
+  }
+  return list;
+}
+
+function render(){
+  const el=$('folderFilter'),old=el.value;
+  el.replaceChildren(new Option('Tutte le cartelle',''));
+  for(const f of [...new Set(tracks.map(folderOf))].sort())el.add(new Option(f,f));
+  el.value=[...el.options].some(o=>o.value===old)?old:'';
+
+  updateBadges();
+  const visible=getVisibleIndices();
+  $('rows').replaceChildren();
+
+  visible.forEach(i=>{
+    const t=tracks[i];
+    const r=document.createElement('tr');
+    if(i===current||i===selected)r.className='active';
+    [i+1,(t.fav?'★ ':'')+t.title,t.artist,t.album].forEach(x=>{
+      const td=document.createElement('td');td.textContent=x;r.append(td);
+    });
+    const td=document.createElement('td');
+    const b=document.createElement('button');b.textContent='＋';b.title='Aggiungi in coda';b.style.padding='2px 7px';
+    b.onclick=e=>{e.stopPropagation();queue.push(i);render()};
+    const fBtn=document.createElement('button');fBtn.textContent=t.fav?'★':'☆';fBtn.title='Preferito';fBtn.style.padding='2px 7px';fBtn.style.marginLeft='4px';
+    fBtn.onclick=e=>{e.stopPropagation();t.fav=!t.fav;updateFavBtn();render()};
+    td.append(b,fBtn);
+    r.append(td);
+    r.onclick=()=>selectTrack(i);
+    r.ondblclick=()=>start(i);
+    $('rows').append(r);
+  });
+
+  $('queue').replaceChildren();
+  queue.forEach((i,j)=>{
+    const t=tracks[i];
+    if(!t)return;
+    const d=document.createElement('div');
+    d.className='q'+(i===current?' playing':'');
+    const info=document.createElement('div');
+    info.className='q-info';
+    const titleSpan=document.createElement('span');
+    titleSpan.className='q-title';
+    titleSpan.textContent=`${j+1}. ${t.title}`;
+    const artSpan=document.createElement('span');
+    artSpan.className='q-artist';
+    artSpan.textContent=t.artist;
+    info.append(titleSpan,artSpan);
+
+    const del=document.createElement('button');
+    del.className='q-del';
+    del.textContent='✕';
+    del.title='Rimuovi dalla coda';
+    del.onclick=e=>{e.stopPropagation();queue.splice(j,1);render()};
+
+    d.append(info,del);
+    d.onclick=()=>start(i);
+    $('queue').append(d);
+  });
+
+  $('status').textContent=`${tracks.length} brani in libreria (${visible.length} visualizzati) • ${queue.length} in coda`;
+}
+
+async function add(files){
+  for(const f of files){
+    if(!/\.(mp3|wav|flac|ogg|opus|m4a|aac|wma|aiff|webm)$/i.test(f.name)&&!f.type.startsWith('audio/'))continue;
+    const n=f.name.replace(/\.[^.]+$/,'').split(' - ');
+    const t={file:f,url:URL.createObjectURL(f),artist:n.length>1?n.shift():'—',title:n.join(' - '),album:(f.webkitRelativePath||'').split('/').slice(-2,-1)[0]||'—',fav:false};
+    try{Object.assign(t,await tags(f))}catch(e){}
+    t.path=f.webkitRelativePath||f.name;
+    if(tracks.some(x=>(x.path||x.file?.webkitRelativePath||x.file?.name)===t.path&&x.file?.size===f.size&&x.file?.lastModified===f.lastModified)){URL.revokeObjectURL(t.url);continue;}
+    tracks.push(t);queue.push(tracks.length-1);
+  }
+  if(selected<0 && tracks.length)selectTrack(0);else render();
+}
+
+async function start(i){
+  if(!tracks[i]||!tracks[i].url){$('status').textContent='File audio non collegato (voce da catalogo JSON).';return}
+  init();await ctx.resume();
+  current=i;selectTrack(i);
+  a.src=tracks[i].url;
+  $('now').textContent=tracks[i].title;
+  $('tabCurrentTrack').textContent='Players: '+tracks[i].title;
+  $('streamPath').textContent=tracks[i].path||tracks[i].file?.name||'';
+  render();
+  try{await a.play()}catch(e){$('status').textContent='Formato non riproducibile dal browser: '+(tracks[i].file?.name||tracks[i].title)}
+}
+
+function step(d){
+  const list=queue.length?queue:getVisibleIndices();
+  if(!list.length)return;
+  const p=list.indexOf(current);
+  start(list[shuffle?Math.floor(Math.random()*list.length):(p+d+list.length)%list.length]);
+}
+
+$('play').onclick=async()=>{
+  if(current<0){step(1);return}
+  init();await ctx.resume();
+  if(a.paused)a.play().catch(()=>{});else a.pause();
+};
+a.onplay=()=>{$('play').textContent='⏸';$('playStateBadge').textContent='Playing';$('playStateBadge').className='tag-badge tag-green';startMeter()};
+a.onpause=()=>{$('play').textContent='▶';$('playStateBadge').textContent='Paused';$('playStateBadge').className='tag-badge tag-blue'};
+$('prev').onclick=()=>step(-1);
+$('next').onclick=()=>step(1);
+$('stop').onclick=()=>{a.pause();a.currentTime=0;$('playStateBadge').textContent='Stopped'};
+$('shuffle').onclick=()=>{$('shuffle').classList.toggle('on',shuffle=!shuffle)};
+$('repeat').onclick=()=>{$('repeat').classList.toggle('on',repeat=!repeat);a.loop=repeat};
+a.onended=()=>step(1);
+
+function updateVolumeUI(v){
+  const db=v<=0.001?'-∞ dB':(20*Math.log10(v)).toFixed(1)+' dB';
+  $('volDb').textContent=db;
+  const muted=a.muted||v===0;
+  $('muteBtn').classList.toggle('muted',muted);
+  $('muteBtn').textContent=muted?'🔇':'🔊';
+  $('muteStateBadge').hidden=!muted;
+}
+a.volume=.8;
+updateVolumeUI(.8);
+$('volume').oninput=e=>{
+  const v=+e.target.value;
+  a.muted=false;a.volume=v;
+  if(v>0)lastVolume=v;
+  updateVolumeUI(v);
+};
+$('muteBtn').onclick=()=>{
+  if(a.muted||a.volume===0){
+    a.muted=false;a.volume=lastVolume||0.8;$('volume').value=a.volume;
+  }else{
+    a.muted=true;
+  }
+  updateVolumeUI(a.muted?0:a.volume);
+};
+
+function fmt(s){return isFinite(s)?String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0'):'00:00'}
+a.ontimeupdate=()=>{
+  $('clock').textContent=fmt(a.currentTime)+' / '+fmt(a.duration);
+  $('seek').value=a.duration?a.currentTime/a.duration*1000:0;
+};
+$('seek').oninput=e=>{if(isFinite(a.duration))a.currentTime=a.duration*e.target.value/1000};
+
+$('add').onclick=()=>$('files').click();
+$('menuAdd').onclick=()=>$('files').click();
+$('folder').onclick=()=>$('dirs').click();
+$('files').onchange=e=>{add(e.target.files);e.target.value=''};
+let replaceFolder=false;
+$('changeFolder').onclick=()=>{replaceFolder=true;$('dirs').click()};
+$('folder').onclick=()=>{replaceFolder=false;$('dirs').click()};
+$('dirs').onchange=async e=>{const files=Array.from(e.target.files);if(replaceFolder&&files.length){a.pause();a.removeAttribute('src');a.load();tracks.forEach(t=>{if(t.url)URL.revokeObjectURL(t.url)});tracks=[];queue=[];current=-1;selected=-1;$('search').value='';$('folderFilter').value='';$('now').textContent='Nessun brano selezionato';showDetails();render()}replaceFolder=false;await add(files);e.target.value=''};
+$('search').oninput=render;
+$('all').onclick=()=>{$('search').value='';$('folderFilter').value='';sortKey='';setPill('all')};
+$('queueAll').onclick=()=>{queue.push(...getVisibleIndices());render()};
+$('queueClear').onclick=()=>{queue=[];render()};
+$('clear').onclick=()=>{
+  if(!confirm('Svuotare la libreria corrente in memoria? Le librerie salvate in Archivi Offline restano disponibili.'))return;
+  a.pause();a.removeAttribute('src');a.load();
+  tracks.forEach(t=>{if(t.url)URL.revokeObjectURL(t.url)});
+  tracks=[];queue=[];current=-1;selected=-1;
+  showDetails();
+  $('now').textContent='Nessun brano selezionato';
+  $('tabCurrentTrack').textContent='Players: stream1 (Locale)';
+  render();
+};
+
+function toggleTheme(){
+  document.body.classList.toggle('light');
+  try{frameEl.contentDocument.body.classList.toggle('light',document.body.classList.contains('light'))}catch(e){}
+}
+$('theme').onclick=toggleTheme;
+$('menuTheme').onclick=toggleTheme;
+
+const presets={Flat:[0,0,0,0,0,0,0,0,0,0],Rock:[5,4,2,0,-2,-1,2,4,5,4],Jazz:[3,2,1,2,-2,-2,0,2,3,4],Bassi:[8,7,5,3,0,0,0,0,0,0],Classica:[4,3,2,0,0,0,0,2,3,4]};
+function preset(n){
+  if(!presets[n])return;
+  presets[n].forEach((v,i)=>{$('b'+i).value=v;if(filters[i])filters[i].gain.value=v});
+}
+$('preset').onchange=e=>preset(e.target.value);
+$('reset').onclick=()=>{$('preset').value='Flat';preset('Flat')};
+
+$('save').onclick=()=>{
+  if(!queue.length){$('status').textContent='La coda playlist è vuota.';return}
+  const b=new Blob(['#EXTM3U\n'+queue.map(i=>tracks[i].file?.webkitRelativePath||tracks[i].file?.name||tracks[i].title).join('\n')],{type:'audio/x-mpegurl'}),u=URL.createObjectURL(b),l=document.createElement('a');
+  l.href=u;l.download='MusicMatch.m3u';l.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+};
+document.body.ondragover=e=>e.preventDefault();
+document.body.ondrop=e=>{e.preventDefault();add(e.dataTransfer.files)};
+
+/* KEYBOARD SHORTCUTS */
+document.addEventListener('keydown',e=>{
+  if(['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)||document.querySelector('dialog[open]'))return;
+  if(e.code==='Space'){e.preventDefault();$('play').click()}
+  else if(e.key==='m'||e.key==='M'){$('muteBtn').click()}
+  else if(e.code==='ArrowRight'&&isFinite(a.duration)){a.currentTime=Math.min(a.duration,a.currentTime+5)}
+  else if(e.code==='ArrowLeft'&&isFinite(a.duration)){a.currentTime=Math.max(0,a.currentTime-5)}
+  else if(e.code==='ArrowDown'||e.code==='ArrowUp'){
+    e.preventDefault();
+    const vis=getVisibleIndices();if(!vis.length)return;
+    const idx=vis.indexOf(selected);
+    const nextIdx=e.code==='ArrowDown'?(idx+1)%vis.length:(idx-1+vis.length)%vis.length;
+    selectTrack(vis[nextIdx]);
+  }else if(e.code==='Enter'&&selected>=0){start(selected)}
+});
+
+const keys=['title','artist','album','year','genre'];
+const names=['Titolo','Artista','Album','Anno','Genere'];
+function updateFavBtn(){
+  const t=tracks[selected];
+  $('favBtn').textContent=t?.fav?'★':'☆';
+  $('favBtn').classList.toggle('fav',!!t?.fav);
+}
+$('favBtn').onclick=()=>{
+  if(!tracks[selected])return;
+  tracks[selected].fav=!tracks[selected].fav;
+  updateFavBtn();render();
+};
+
+function selectTrack(i){selected=i;updateFavBtn();showDetails();render()}
+function showDetails(){
+  if(coverURL)URL.revokeObjectURL(coverURL);
+  const t=tracks[selected];
+  $('cover').hidden=true;$('coverFallback').hidden=false;
+  $('cover').removeAttribute('src');
+  if(t?.cover){
+    coverURL=URL.createObjectURL(t.cover);
+    $('cover').src=coverURL;
+    $('cover').hidden=false;$('coverFallback').hidden=true;
+  }
+  $('infoTitle').textContent=t?t.title:'Nessun brano selezionato';
+  $('info').textContent=t?[t.artist,t.album,t.year,t.genre].filter(x=>x&&x!=='—').join(' • ')||(t.file?.name||''):'Importa file audio o trascinali nella finestra';
+}
+
+function decode(b,enc){return new TextDecoder(enc===1?'utf-16':enc===2?'utf-16be':enc===3?'utf-8':'windows-1252').decode(b).replace(/\0+$/,'').trim()}
+function sync(b,p){return (b[p]<<21)|(b[p+1]<<14)|(b[p+2]<<7)|b[p+3]}
+async function tags(f){
+  const h=new Uint8Array(await f.slice(0,10).arrayBuffer()),out={};
+  if(String.fromCharCode(...h.slice(0,3))==='ID3'&&[3,4].includes(h[3])&&!(h[5]&192)){
+    const b=new Uint8Array(await f.slice(10,10+Math.min(sync(h,6),16000000)).arrayBuffer()),v=new DataView(b.buffer),map={TIT2:'title',TPE1:'artist',TALB:'album',TYER:'year',TDRC:'year',TCON:'genre'};
+    for(let p=0;p+10<=b.length;){
+      const id=String.fromCharCode(...b.slice(p,p+4)),n=h[3]===4?sync(b,p+4):v.getUint32(p+4);
+      if(!/^[A-Z0-9]{4}$/.test(id)||n<1||p+10+n>b.length)break;
+      const x=b.slice(p+10,p+10+n);
+      if(!b[p+9]){
+        if(map[id])out[map[id]]=decode(x.slice(1),x[0]);
+        if(id==='APIC'){
+          const z=x.indexOf(0,1);
+          if(z>1){
+            const mime=decode(x.slice(1,z),0);
+            let j=z+2;
+            if(mime.startsWith('image/')&&j<x.length){
+              if(x[0]===1||x[0]===2){while(j+1<x.length&&(x[j]||x[j+1]))j+=2;j+=2}
+              else{while(j<x.length&&x[j])j++;j++}
+              if(j<x.length)out.cover=new Blob([x.slice(j)],{type:mime});
+            }
+          }
+        }
+      }
+      p+=10+n;
+    }
+  }
+  if(f.size>=128){
+    const b=new Uint8Array(await f.slice(-128).arrayBuffer());
+    if(String.fromCharCode(...b.slice(0,3))==='TAG'){
+      for(const [k,a,z] of [['title',3,33],['artist',33,63],['album',63,93],['year',93,97]])if(!out[k])out[k]=decode(b.slice(a,z),0);
+    }
+  }
+  return out;
+}
+
+function openMetaEditor(){
+  const t=tracks[selected];
+  if(!t){$('status').textContent='Seleziona un brano nella tabella.';return}
+  $('fields').replaceChildren();
+  keys.forEach((k,i)=>{
+    const l=document.createElement('label'),x=document.createElement('input');
+    l.textContent=names[i]+' ';x.id='meta_'+k;x.value=t[k]||'';
+    l.append(x);$('fields').append(l);
+  });
+  $('editor').showModal();
+}
+$('edit').onclick=openMetaEditor;
+$('quickEdit').onclick=openMetaEditor;
+$('editor').onclose=()=>{
+  if($('editor').returnValue==='save'&&tracks[selected]){
+    keys.forEach(k=>tracks[selected][k]=$('meta_'+k).value.trim());
+    render();showDetails();
+    $('saveStateLabel').textContent='Metadati aggiornati in libreria';
+  }
+};
+
+/* MULTI-ARCHIVE OFFLINE LIBRARIES (INDEXEDDB) */
+function db(){
+  return new Promise((ok,no)=>{
+    const r=indexedDB.open('MusicMatchOfflineV2',1);
+    r.onupgradeneeded=()=>{
+      const d=r.result;
+      if(!d.objectStoreNames.contains('libraries'))d.createObjectStore('libraries',{keyPath:'id'});
+    };
+    r.onsuccess=()=>ok(r.result);
+    r.onerror=()=>no(r.error);
+  });
+}
+
+async function saveNamedLibrary(id,name){
+  const d=await db();
+  const payload={
+    id,
+    name:name||'Libreria principale',
+    updatedAt:new Date().toISOString(),
+    count:tracks.length,
+    tracks:tracks.map(({url,...t})=>t),
+    queue,
+    preset:$('preset').value
+  };
+  await new Promise((ok,no)=>{
+    const tx=d.transaction('libraries','readwrite');
+    tx.objectStore('libraries').put(payload);
+    tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error);
+  });
+  d.close();
+}
+
+async function listOfflineLibraries(){
+  const d=await db();
+  return new Promise((ok,no)=>{
+    const tx=d.transaction('libraries','readonly');
+    const r=tx.objectStore('libraries').getAll();
+    r.onsuccess=()=>{d.close();ok(r.result||[])};
+    r.onerror=()=>{d.close();no(r.error)};
+  });
+}
+
+async function loadOfflineLibrary(id){
+  const d=await db();
+  const item=await new Promise((ok,no)=>{
+    const tx=d.transaction('libraries','readonly');
+    const r=tx.objectStore('libraries').get(id);
+    r.onsuccess=()=>{d.close();ok(r.result)};
+    r.onerror=()=>{d.close();no(r.error)};
+  });
+  if(!item)return false;
+  a.pause();a.removeAttribute('src');a.load();
+  tracks.forEach(t=>{if(t.url)URL.revokeObjectURL(t.url)});
+  tracks=(item.tracks||[]).map(t=>({
+    ...t,
+    url:t.file?URL.createObjectURL(t.file):null
+  }));
+  queue=(item.queue||[]).filter(i=>tracks[i]);
+  current=-1;selected=-1;
+  if(item.preset){$('preset').value=item.preset;preset(item.preset)}
+  if(tracks.length)selectTrack(0);else render();
+  $('storage').textContent=`Caricata: ${item.name} (${tracks.length} brani)`;
+  return true;
+}
+
+async function deleteOfflineLibrary(id){
+  const d=await db();
+  await new Promise((ok,no)=>{
+    const tx=d.transaction('libraries','readwrite');
+    tx.objectStore('libraries').delete(id);
+    tx.oncomplete=ok;tx.onerror=()=>no(tx.error);
+  });
+  d.close();
+}
+
+$('persist').onclick=async()=>{
+  try{
+    await saveNamedLibrary('default','Libreria Principale');
+    $('storage').textContent='Libreria salvata offline.';
+  }catch(e){$('storage').textContent='Salvataggio non riuscito: '+e.message}
+};
+
+async function renderOfflineManager(){
+  const box=$('offList');
+  box.replaceChildren();
+  try{
+    const libs=await listOfflineLibraries();
+    if(!libs.length){
+      box.textContent='Nessuna libreria salvata offline. Inserisci un nome e clicca "Salva libreria corrente".';
+      return;
+    }
+    libs.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).forEach(lib=>{
+      const card=document.createElement('div');
+      card.className='lib-card';
+      const info=document.createElement('div');
+      const title=document.createElement('strong');
+      title.textContent=lib.name;
+      const meta=document.createElement('div');
+      meta.style.cssText='font-size:11px;color:var(--muted)';
+      const dt=new Date(lib.updatedAt).toLocaleString('it-IT');
+      meta.textContent=`${lib.count} brani • Aggiornata: ${dt}`;
+      info.append(title,meta);
+
+      const btns=document.createElement('div');
+      btns.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+      const bLoad=document.createElement('button');
+      bLoad.className='primary';bLoad.textContent='Carica';
+      bLoad.onclick=async()=>{
+        await loadOfflineLibrary(lib.id);
+        $('offStatus').textContent=`Libreria "${lib.name}" caricata.`;
+        $('offlineDialog').close();
+      };
+      const bOver=document.createElement('button');
+      bOver.textContent='Sovrascrivi';
+      bOver.onclick=async()=>{
+        await saveNamedLibrary(lib.id,lib.name);
+        $('offStatus').textContent=`Libreria "${lib.name}" aggiornata con i brani correnti.`;
+        renderOfflineManager();
+      };
+      const bDel=document.createElement('button');
+      bDel.className='danger';bDel.textContent='Elimina';
+      bDel.onclick=async()=>{
+        if(!confirm(`Eliminare la libreria offline "${lib.name}"?`))return;
+        await deleteOfflineLibrary(lib.id);
+        $('offStatus').textContent=`Libreria "${lib.name}" eliminata.`;
+        renderOfflineManager();
+      };
+      btns.append(bLoad,bOver,bDel);
+      card.append(info,btns);
+      box.append(card);
+    });
+  }catch(e){
+    $('offStatus').textContent='Errore archivio offline: '+e.message;
+  }
+}
+
+function openOfflineDialog(){
+  $('offStatus').textContent='';
+  renderOfflineManager();
+  $('offlineDialog').showModal();
+}
+$('openOfflineMgr').onclick=openOfflineDialog;
+$('offlineLibBtn').onclick=openOfflineDialog;
+$('menuOffline').onclick=openOfflineDialog;
+$('offCloseTop').onclick=()=>$('offlineDialog').close();
+$('offCloseBottom').onclick=()=>$('offlineDialog').close();
+
+$('offSaveBtn').onclick=async()=>{
+  const rawName=$('offName').value.trim()||`Libreria ${new Date().toLocaleDateString('it-IT')}`;
+  const id='lib_'+Date.now();
+  try{
+    await saveNamedLibrary(id,rawName);
+    $('offName').value='';
+    $('offStatus').textContent=`Libreria "${rawName}" salvata offline (${tracks.length} brani).`;
+    renderOfflineManager();
+  }catch(e){$('offStatus').textContent='Errore salvataggio: '+e.message}
+};
+
+$('offExportJson').onclick=()=>{
+  const data=tracks.map(t=>({title:t.title,artist:t.artist,album:t.album,year:t.year||'',genre:t.genre||'',path:t.path||''}));
+  downloadCopy(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'MusicMatch-libreria-offline.json');
+  $('offStatus').textContent='Catalogo JSON esportato.';
+};
+$('offImportJson').onclick=()=>$('offJsonFile').click();
+$('offJsonFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f)return;
+  try{
+    const arr=JSON.parse(await f.text());
+    if(!Array.isArray(arr))throw Error('Formato JSON non valido (atteso array di brani).');
+    let added=0;
+    for(const item of arr){
+      if(!item||!item.title)continue;
+      tracks.push({
+        file:null,url:null,
+        title:String(item.title),
+        artist:String(item.artist||'—'),
+        album:String(item.album||'—'),
+        year:String(item.year||''),
+        genre:String(item.genre||''),
+        path:String(item.path||item.title),
+        fav:false
+      });
+      added++;
+    }
+    render();
+    $('offStatus').textContent=`Importati ${added} metadati dal catalogo JSON.`;
+  }catch(err){$('offStatus').textContent=err.message}
+};
+
+/* AUTO-LOAD DEFAULT OFFLINE LIBRARY ON STARTUP */
+(async()=>{
+  try{
+    await loadOfflineLibrary('default');
+  }catch(e){}
+})();
+
+const panel=$('toolsPanel'),frameEl=$('workshop'),ws=$('workspace');
+function showTools(){
+  panel.hidden=false;ws.hidden=true;ws.style.display='none';
+  $('libraryTab').classList.remove('active');$('toolsTab').classList.add('active');
+}
+function showPlayers(){
+  panel.hidden=true;ws.hidden=false;ws.style.display='';
+  $('toolsTab').classList.remove('active');$('libraryTab').classList.add('active');
+}
+$('libraryTab').onclick=showPlayers;
+$('railPlayers').onclick=showPlayers;
+$('backToPlayers').onclick=showPlayers;
+$('toolsTab').onclick=showTools;
+$('menuTools').onclick=showTools;
+window.addEventListener('message',e=>{if(e.data==='closeTools')showPlayers()});
+
+function transfer(items){
+  const validFiles=items.filter(t=>t.file);
+  if(!validFiles.length){$('bridgeStatus').textContent='Seleziona brani con file locale.';return}
+  try{
+    if(!frameEl.contentWindow.receiveTracks)throw Error('Strumenti in caricamento, riprova');
+    frameEl.contentWindow.receiveTracks(validFiles);
+    $('bridgeStatus').textContent=validFiles.length+' brani inviati';
+    showTools();
+  }catch(e){$('bridgeStatus').textContent=e.message}
+}
+$('sendTrack').onclick=()=>transfer(tracks[selected]?[tracks[selected]]:tracks[current]?[tracks[current]]:[]);
+$('sendQueue').onclick=()=>transfer(queue.map(i=>tracks[i]).filter(Boolean));
+$('folderFilter').onchange=render;
+
+function chosen(){if(!tracks[selected]){$('status').textContent='Seleziona prima un brano nella libreria.';return null}return tracks[selected]}
+function downloadCopy(blob,name){const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+$('rename').onclick=()=>{
+  const t=chosen();if(!t||!t.file)return;
+  const ext=t.file.name.match(/\.[^.]+$/)?.[0]||'';
+  let n=prompt('Nuovo nome del file (senza estensione). Verrà scaricata una copia.',[t.artist==='—'?'':t.artist,t.title].filter(Boolean).join(' - '));
+  if(n===null)return;
+  n=n.trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'');
+  if(!n)return;
+  downloadCopy(t.file,n+ext);
+  $('status').textContent='Copia rinominata richiesta: '+n+ext;
+};
+
+let artTarget=null;
+$('artwork').onclick=()=>{artTarget=chosen();if(artTarget)$('artInput').click()};
+function ss(n){return [(n>>>21)&127,(n>>>14)&127,(n>>>7)&127,n&127]}
+async function embedArt(file,img){
+  const h=new Uint8Array(await file.slice(0,10).arrayBuffer());
+  let frames=[],offset=0,ver=3;
+  const enc=new TextEncoder();
+  if(String.fromCharCode(...h.slice(0,3))==='ID3'){
+    ver=h[3];
+    if(![3,4].includes(ver)||h[5])throw Error('Tag ID3 speciale non supportato: originale preservato.');
+    const size=sync(h,6);
+    if(size>file.size-10||size>32000000)throw Error('Tag non valido o troppo grande');
+    offset=10+size;
+    const b=new Uint8Array(await file.slice(10,offset).arrayBuffer()),v=new DataView(b.buffer);
+    for(let p=0;p+10<=b.length;){
+      if(!b[p])break;
+      const id=String.fromCharCode(...b.slice(p,p+4)),n=ver===4?sync(b,p+4):v.getUint32(p+4);
+      if(!/^[A-Z0-9]{4}$/.test(id)||p+10+n>b.length)throw Error('Frame ID3 non valido');
+      if(id!=='APIC')frames.push(b.slice(p,p+10+n));
+      p+=10+n;
+    }
+  }
+  const data=new Blob([new Uint8Array([0]),enc.encode(img.type),new Uint8Array([0,3,0]),img]);
+  const n=data.size;
+  frames.push(new Blob([enc.encode('APIC'),new Uint8Array(ver===4?ss(n):[n>>>24,n>>>16,n>>>8,n]),new Uint8Array(2),data]));
+  const size=new Blob(frames).size;
+  return new Blob([new Uint8Array([73,68,51,ver,0,0,...ss(size)]),...frames,file.slice(offset)],{type:'audio/mpeg'});
+}
+$('artInput').onchange=async e=>{
+  const img=e.target.files[0],t=artTarget;e.target.value='';
+  if(!img||!t)return;
+  if(!['image/jpeg','image/png'].includes(img.type)||img.size>10000000){$('status').textContent='Usa JPEG o PNG fino a 10 MB.';return}
+  try{
+    if(t.file && /\.mp3$/i.test(t.file.name)){
+      const blob=await embedArt(t.file,img);
+      downloadCopy(blob,t.file.name.replace(/\.mp3$/i,'_copertina.mp3'));
+      $('status').textContent='Copia MP3 con copertina richiesta; originale invariato.';
+    }else{
+      $('status').textContent='Copertina salvata solo nella libreria per questo formato.';
+    }
+    t.cover=img;showDetails();render();await saveNamedLibrary('default','Libreria Principale');
+  }catch(err){$('status').textContent=err.message}
+};
+
+/* SMART BATCH RENAME, MANUAL SELECTION/CORRECTION, OVERWRITE & SAVE OFFLINE */
+(()=>{
+  const b=$('smartRenameBtn');
+  const d=document.createElement('dialog');
+  d.style.cssText='width:min(1180px,96vw);max-height:92vh;overflow:auto';
+  d.innerHTML=`
+    <div class="dialog-header">
+      <h2 style="margin:0">✨ Rinomina intelligente, Correzioni Manuali &amp; Normalizza Libreria</h2>
+      <div class="dialog-header-actions">
+        <button id="brCloseTop" aria-label="Chiudi">✕</button>
+      </div>
+    </div>
+    <p style="margin-top:0;color:var(--muted)">1. Scegli la cartella o usa la libreria corrente. 2. Confronta i metadati. 3. Seleziona/deseleziona i brani, applica correzioni manuali e sovrascrivi/salva nella libreria offline.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <label>Cartella musica <input id="brSource" type="file" webkitdirectory multiple></label>
+      <label>Libreria di riferimento <input id="brRef" type="file" webkitdirectory multiple></label>
+      <label><input id="brLocal" type="checkbox" checked style="width:auto"> Usa anche la libreria corrente</label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+      <button id="brScan" class="primary">Confronta metadati</button>
+      <button id="brSelectAll" title="Seleziona tutti i brani visibili">☑ Seleziona tutti</button>
+      <button id="brDeselectAll" title="Deseleziona tutti i brani">☐ Deseleziona tutti</button>
+      <button id="brSelectDiscordant" title="Seleziona o deseleziona tutti i brani discordanti">⚡ Seleziona discordanti</button>
+      <button id="brToggleManualPanel" class="warning" title="Modifica in blocco i brani selezionati">✎ Correzione manuale selezionati</button>
+    </div>
+
+    <!-- PANNELLO CORREZIONE MANUALE MULTIPLA PER I BRANI SELEZIONATI -->
+    <div id="brManualPanel" class="manual-bar" hidden>
+      <strong style="width:100%;font-size:12px">Correzione manuale sui brani selezionati (<span id="brSelCount">0</span> selezionati):</strong>
+      <input id="manArtist" placeholder="Imposta Artista (lascia vuoto per non cambiare)" style="flex:1;min-width:170px">
+      <input id="manAlbum" placeholder="Imposta Album (lascia vuoto per non cambiare)" style="flex:1;min-width:170px">
+      <input id="manYear" placeholder="Anno" style="width:80px">
+      <input id="manGenre" placeholder="Genere" style="width:120px">
+      <button id="manParseFilename" title="Ricava Artista - Titolo dal nome file per i selezionati">Da nome file (Artista - Titolo)</button>
+      <button id="manApplyManual" class="primary">✔ Applica correzione ai selezionati</button>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+      <button id="brOverwriteSelected" class="success" title="Sovrascrive e normalizza nella libreria e salva offline TUTTI i brani spuntati (inclusi quelli corretti manualmente)">💾 Sovrascrivi e salva selezionati in libreria offline</button>
+      <button id="brNormalizeLib" title="Sovrascrive e normalizza solo i brani concordanti">⟳ Solo concordanti in libreria</button>
+      <button id="brSave">Salva copie file in cartella</button>
+    </div>
+
+    <p id="brStatus" style="font-weight:600;color:var(--blue)"></p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:7%"><input type="checkbox" id="brToggleAll" title="Seleziona/Deseleziona tutti"> Usa</th>
+          <th>Originale</th>
+          <th>Riscontro / Stato</th>
+          <th>Nuovo nome (Artista - Titolo, modificabile)</th>
+        </tr>
+      </thead>
+      <tbody id="brRows"></tbody>
+    </table>
+    <div class="dialog-footer">
+      <button id="brClose">✕ Chiudi</button>
+    </div>
+  `;
+  document.body.append(d);
+  d.querySelectorAll('input:not([type=checkbox])').forEach(x=>x.style.maxWidth='100%');
+  b.onclick=()=>d.showModal();
+  $('brClose').onclick=()=>d.close();
+  $('brCloseTop').onclick=()=>d.close();
+
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const titleCase=s=>String(s||'').trim().replace(/\s+/g,' ').replace(/(^|\s)\S/g,l=>l.toUpperCase());
+  const valid=s=>s&&s!=='—';
+  function similarity(a,b){a=norm(a).replace(/ /g,'');b=norm(b).replace(/ /g,'');if(!a||!b)return 0;if(a===b)return 1;let p=Array.from({length:b.length+1},(_,j)=>j),pp=p;for(let i=1;i<=a.length;i++){let c=[i];for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],pp[j-2]+1)}pp=p;p=c}return 1-p[b.length]/Math.max(a.length,b.length)}
+  function weighted(m,t){return Math.round(100*(.55*similarity(m.title,t.title)+.35*similarity(m.artist,t.artist)+.10*similarity(m.album,t.album)))}
+  const audio=f=>/\.(mp3|wav|flac|ogg|opus|m4a|aac|wma|aiff|webm)$/i.test(f.name);
+  const clean=s=>s.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').trim().replace(/[. ]+$/,'');
+  let rows=[],extra=[];
+  let phase='In attesa',total=0,done=0,saved=0,failed=0,normBusy=false;
+  let currentWork='';
+  const mirror=document.createElement('section');mirror.className='norm-panel';mirror.innerHTML="<div class=\"norm-head\"><div><div class=\"norm-kicker\">MONITOR ATTIVITÀ</div><h2>Normalizzazione metadati</h2></div></div><div class=\"norm-overview\"><div class=\"norm-ring\" id=\"normMirrorRing\"><span id=\"normMirrorPct\">0%</span></div><div class=\"norm-main\"><div class=\"norm-phase\" id=\"normMirrorPhase\">In attesa</div><div class=\"norm-summary\" id=\"normMirror\" aria-live=\"polite\"></div><progress aria-label=\"Avanzamento elaborazione\" id=\"normMirrorProgress\" value=\"0\" max=\"1\"></progress><div class=\"norm-current\" id=\"normMirrorCurrent\"></div></div></div><div class=\"norm-grid\"><div class=\"norm-metric\" data-kind=\"\"><small>Elaborati</small><b id=\"normMirror_done\">0</b><em id=\"normMirror_donePct\">—</em></div><div class=\"norm-metric\" data-kind=\"\"><small>In attesa</small><b id=\"normMirror_pending\">0</b><em id=\"normMirror_pendingPct\">—</em></div><div class=\"norm-metric\" data-kind=\"good\"><small>Concordanti</small><b id=\"normMirror_certain\">0</b><em id=\"normMirror_certainPct\">—</em></div><div class=\"norm-metric\" data-kind=\"warn\"><small>Da verificare</small><b id=\"normMirror_review\">0</b><em id=\"normMirror_reviewPct\">—</em></div><div class=\"norm-metric\" data-kind=\"\"><small>Selezionati</small><b id=\"normMirror_selected\">0</b><em id=\"normMirror_selectedPct\">—</em></div><div class=\"norm-metric\" data-kind=\"good\"><small>Salvati nel catalogo</small><b id=\"normMirror_saved\">0</b><em id=\"normMirror_savedPct\">—</em></div><div class=\"norm-metric\" data-kind=\"bad\"><small>Non salvati</small><b id=\"normMirror_failed\">0</b><em id=\"normMirror_failedPct\">—</em></div></div><details><summary>Registro modifiche</summary><div tabindex=\"0\" class=\"norm-log\" id=\"normMirrorLog\"></div></details>";d.insertBefore(mirror,$('brStatus'));
+  $('normOpen').onclick=()=>d.showModal();
+  const manualAll=document.createElement('button');manualAll.className='primary';manualAll.textContent='✎ Modifica manuale complessiva';$('normOpen').after(manualAll);
+  const manualInside=manualAll.cloneNode(true);$('brToggleManualPanel').after(manualInside);
+  function openManualAll(){
+    if(normBusy){alert('Attendi il completamento dell’elaborazione.');return;}
+    if(!d.open)d.showModal();
+    if(!rows.length){$('brStatus').textContent='Prima confronta i metadati per caricare la lista.';return;}
+    const ed=document.createElement('dialog');ed.style.cssText='width:min(1100px,94vw);max-height:85vh;overflow:auto';
+    ed.innerHTML='<h2>Modifica manuale complessiva</h2><p>Modifica i campi di ogni brano. Le modifiche restano in anteprima fino al salvataggio.</p><input placeholder="Filtra brani" aria-label="Filtra brani"><p><button class="primary" data-apply>Applica modifiche alla lista</button> <button data-close>Annulla</button></p><div style="max-height:55vh;overflow:auto"><table><thead><tr><th>File</th><th>Artista</th><th>Titolo</th><th>Album</th><th>Anno</th><th>Genere</th></tr></thead><tbody></tbody></table></div>';
+    const body=ed.querySelector('tbody'),fields=['artist','title','album','year','genre'];
+    const entries=rows.map(r=>{const tr=document.createElement('tr'),td=document.createElement('td');td.textContent=r.f.name;tr.append(td);const cur=r.manualMeta||r.bestMatch||r.m;const inputs=fields.map(k=>{const cell=document.createElement('td'),i=document.createElement('input');i.value=cur[k]==='—'?'':cur[k]||'';i.setAttribute('aria-label',k+' '+r.f.name);cell.append(i);tr.append(cell);return i;});body.append(tr);return {r,tr,inputs,initial:inputs.map(i=>i.value)};});
+    ed.querySelector('input').oninput=e=>{const q=norm(e.target.value);entries.forEach(x=>x.tr.hidden=!norm([x.r.f.name,...x.inputs.map(i=>i.value)].join(' ')).includes(q));};
+    ed.querySelector('[data-close]').onclick=()=>ed.close();
+    ed.querySelector('[data-apply]').onclick=()=>{let n=0;for(const x of entries){const vals=x.inputs.map(i=>i.value.trim());if(vals.every((v,i)=>v===x.initial[i].trim()))continue;const meta=Object.fromEntries(fields.map((k,i)=>[k,vals[i]]));const name=clean([meta.artist,meta.title].filter(Boolean).join(' - '));if(!name){alert('Artista o titolo richiesto: '+x.r.f.name);return;}}for(const x of entries){const vals=x.inputs.map(i=>i.value.trim());if(vals.every((v,i)=>v===x.initial[i].trim()))continue;const meta=Object.fromEntries(fields.map((k,i)=>[k,vals[i]]));x.r.manualMeta=meta;x.r.input.value=clean([meta.artist,meta.title].filter(Boolean).join(' - '));x.r.check.checked=true;x.r.tr.cells[2].firstChild.textContent='Modificato manualmente';logNorm(x.r.f.name+' → '+x.r.input.value);n++;}refreshSelectionUI();$('brStatus').textContent=n+' brani modificati in anteprima. Conferma con il pulsante di salvataggio.';ed.close();};
+    ed.onclose=()=>ed.remove();document.body.append(ed);ed.showModal();
+  }
+  manualAll.onclick=manualInside.onclick=openManualAll;
+  const flowState={analysis:[0,0,'In attesa'],review:[0,0,'In attesa'],apply:[0,0,'In attesa'],store:[0,0,'In attesa']};
+  let flowMode='analysis';
+  const flowLabels=[['analysis','01 · Analisi'],['review','02 · Verifica e selezione'],['apply','03 · Normalizzazione'],['store','04 · Salvataggio catalogo']];
+  for(const panel of [$('normMonitor'),mirror]){
+    const flow=document.createElement('div');flow.className='multi-flow';
+    for(const [key,label] of flowLabels){const card=document.createElement('article');card.className='multi-step';card.dataset.step=key;card.innerHTML=`<header><b>${label}</b></header><strong>—</strong><progress max="1" value="0" aria-label="${label}"></progress><small>In attesa</small>`;flow.append(card)}
+    panel.querySelector('.norm-overview').after(flow);const note=document.createElement('p');note.className='multi-note';note.textContent='Verifica: quota dei risultati selezionati, non avanzamento automatico. Salvataggio: conferma del catalogo, non scrittura dei file originali.';flow.after(note);
+  }
+  function updateFlow(selected){
+    if(flowMode==='analysis'){flowState.analysis=[done,total,phase];flowState.review=[selected,rows.length,'Selezionati per la correzione'];}
+    else{flowState.apply=[done,total,phase];flowState.store=[saved,total,failed?'Salvataggio non riuscito':saved&&saved===total?'Catalogo salvato':phase.includes('Salvataggio catalogo in corso')?'Scrittura in corso':'In attesa'];}
+    for(const panel of [$('normMonitor'),mirror])for(const card of panel.querySelectorAll('.multi-step')){const key=card.dataset.step,[n,t,status]=flowState[key];const busy=key==='store'&&status==='Scrittura in corso';card.querySelector('strong').textContent=busy?'…':t?Math.round(n/t*100)+'%':'—';const bar=card.querySelector('progress');bar.max=Math.max(1,t);if(busy)bar.removeAttribute('value');else bar.value=n;card.querySelector('small').textContent=`${n} / ${t} · ${status}`;card.dataset.active=String(normBusy&&(key===flowMode||busy));}
+  }
+  let speedStart=0,speedLast=0,speedDone=0,speedPeak=0,speedLive=0,speedSamples=[];
+  for(const panel of [$('normMonitor'),mirror]){const stats=document.createElement('div');stats.className='linear-stats';stats.innerHTML=`<div class="linear-numbers"><div><small>VELOCITÀ LIVE</small><b data-rate="live">—</b></div><div><small>MEDIA / PICCO</small><b data-rate="avg">—</b></div><div><small>ELABORATI / TOTALI</small><b data-rate="count">0 / 0</b></div><div><small>TEMPO RIMANENTE (STIMA)</small><b data-rate="eta">—</b></div></div><div class="linear-chart"><small>ANDAMENTO REALE · brani/s</small><svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Grafico velocità elaborazione"><path d="M0 25H300 M0 50H300 M0 75H300" stroke="currentColor" opacity=".15" stroke-dasharray="3 4"/><path class="rate-area" fill="#087f83" opacity=".18"/><polyline class="rate-line" fill="none" stroke="#087f83" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;panel.querySelector('.multi-flow').after(stats);}
+  function updateSpeed(){const now=performance.now();if(normBusy&&speedStart&&now-speedLast>=500){speedLive=Math.max(0,(done-speedDone)*1000/(now-speedLast));speedPeak=Math.max(speedPeak,speedLive);speedSamples.push(speedLive);if(speedSamples.length>60)speedSamples.shift();speedLast=now;speedDone=done;}const avg=speedStart&&now>speedStart?done*1000/(now-speedStart):0;const eta=normBusy&&avg>0?Math.ceil(Math.max(0,total-done)/avg):null;const fmt=x=>x.toFixed(1);const max=Math.max(1,...speedSamples);const pts=speedSamples.map((v,i)=>[i*300/Math.max(1,speedSamples.length-1),95-v/max*85]);for(const panel of [$('normMonitor'),mirror]){const q=k=>panel.querySelector('[data-rate="'+k+'"]');q('live').textContent=normBusy?fmt(speedLive)+' b/s':'—';q('avg').textContent=speedStart?fmt(avg)+' / '+fmt(speedPeak):'—';q('count').textContent=done+' / '+total;q('eta').textContent=eta===null?'—':Math.floor(eta/60)+':'+String(eta%60).padStart(2,'0');panel.querySelector('.rate-line').setAttribute('points',pts.map(p=>p.join(',')).join(' '));panel.querySelector('.rate-area').setAttribute('d',pts.length?'M0 100 L'+pts.map(p=>p.join(' ')).join(' L')+' L'+pts.at(-1)[0]+' 100 Z':'');}}
+  function monitor(){updateSpeed();const certain=rows.filter(r=>r.category==='certain').length,selected=rows.filter(r=>r.check.checked).length;updateFlow(selected);const pct=total?Math.round(done/total*100):0;const values={done,pending:Math.max(0,total-done),certain,review:rows.length-certain,selected,saved,failed};for(const prefix of ['norm','normMirror']){ $(prefix+'Phase').textContent=phase;$(prefix+'Pct').textContent=pct+'%';$(prefix+'Ring').style.setProperty('--pct',pct+'%');$(prefix+'Current').textContent=normBusy?currentWork:'';$(prefix==='norm'?'normSummary':'normMirror').textContent=`${done} / ${total} brani elaborati`;const progress=$(prefix+'Progress');progress.max=Math.max(1,total);progress.value=done;for(const [k,v] of Object.entries(values)){const denom=['certain','review','selected'].includes(k)?rows.length:total;$(prefix+'_'+k).textContent=v;$(prefix+'_'+k+'Pct').textContent=denom?Math.round(v/denom*100)+'%':'—';}}}
+  function begin(p,n){flowMode=p.startsWith('Preparazione')?'analysis':'apply';if(flowMode==='analysis'){for(const k of Object.keys(flowState))flowState[k]=[0,0,'In attesa'];}else{flowState.apply=[0,n,'In attesa'];flowState.store=[0,n,'In attesa'];}normBusy=true;speedStart=speedLast=performance.now();speedDone=speedPeak=speedLive=0;speedSamples=[];phase=p;total=n;done=saved=failed=0;currentWork='';$('normLog').replaceChildren();$('normMirrorLog').replaceChildren();monitor();}
+  function logNorm(t){for(const id of ['normLog','normMirrorLog']){const el=document.createElement('div');el.textContent=t;$(id).append(el);}}
+  function finish(p){phase=p;normBusy=false;monitor();}
+  monitor();
+
+  function refreshSelectionUI(){
+    const selectedRows=rows.filter(r=>r.check.checked);
+    $('brSelCount').textContent=selectedRows.length;monitor();
+    rows.forEach(r=>r.tr.classList.toggle('row-selected',r.check.checked));
+    const visibleRows=rows.filter(r=>!r.tr.hidden);
+    $('brToggleAll').checked=visibleRows.length>0 && visibleRows.every(r=>r.check.checked);
+  }
+
+  async function read(f){let m={};try{m=await tags(f)}catch{}return {...m,file:f}}
+
+  $('brToggleAll').onchange=e=>{
+    const val=e.target.checked;
+    rows.forEach(r=>{if(!r.tr.hidden)r.check.checked=val});
+    refreshSelectionUI();
+  };
+
+  $('brSelectAll').onclick=()=>{
+    rows.forEach(r=>{if(!r.tr.hidden)r.check.checked=true});
+    refreshSelectionUI();
+    $('brStatus').textContent=`Selezionati ${rows.filter(r=>r.check.checked).length} brani.`;
+  };
+
+  $('brDeselectAll').onclick=()=>{
+    rows.forEach(r=>{r.check.checked=false});
+    refreshSelectionUI();
+    $('brStatus').textContent='Tutti i brani sono stati deselezionati.';
+  };
+
+  $('brSelectDiscordant').onclick=()=>{
+    const discordant=rows.filter(r=>r.category!=='certain');
+    if(!discordant.length){
+      $('brStatus').textContent='Nessun brano discordante presente nella lista.';
+      return;
+    }
+    const allChecked=discordant.every(r=>r.check.checked);
+    discordant.forEach(r=>{r.check.checked=!allChecked});
+    refreshSelectionUI();
+    $('brStatus').textContent=!allChecked
+      ? `Selezionati tutti i ${discordant.length} brani discordanti.`
+      : `Deselezionati tutti i ${discordant.length} brani discordanti.`;
+  };
+
+  $('brToggleManualPanel').onclick=()=>{
+    $('brManualPanel').hidden=!$('brManualPanel').hidden;
+    refreshSelectionUI();
+  };
+
+  $('manParseFilename').onclick=()=>{
+    const target=rows.filter(r=>r.check.checked);
+    if(!target.length){$('brStatus').textContent='Seleziona prima almeno un brano con la spunta.';return}
+    target.forEach(r=>{
+      const stem=r.f.name.replace(/\.[^.]+$/,'');
+      const parts=stem.split(' - ');
+      const art=parts.length>1?titleCase(parts.shift()):titleCase(r.m.artist||'');
+      const tit=titleCase(parts.join(' - ')||stem);
+      r.manualMeta={...(r.manualMeta||{}),artist:art,title:tit};
+      r.input.value=clean(art?`${art} - ${tit}`:tit);
+      r.tr.cells[2].firstChild.textContent='Corretto da nome file';
+    });
+    $('brStatus').textContent=`Estratti Artista e Titolo dal nome file per ${target.length} brani selezionati.`;
+  };
+
+  $('manApplyManual').onclick=()=>{
+    const target=rows.filter(r=>r.check.checked);
+    if(!target.length){$('brStatus').textContent='Seleziona prima almeno un brano da correggere.';return}
+    const art=$('manArtist').value.trim();
+    const alb=$('manAlbum').value.trim();
+    const yr=$('manYear').value.trim();
+    const gen=$('manGenre').value.trim();
+
+    target.forEach(r=>{
+      const curParts=r.input.value.split(' - ');
+      const curArtist=curParts.length>1?curParts[0].trim():(r.manualMeta?.artist||r.m.artist||'');
+      const curTitle=curParts.length>1?curParts.slice(1).join(' - ').trim():(r.manualMeta?.title||r.m.title||r.input.value.trim());
+
+      const finalArtist=art?titleCase(art):curArtist;
+      const finalTitle=curTitle;
+      const finalAlbum=alb?titleCase(alb):(r.manualMeta?.album||r.m.album||'');
+      const finalYear=yr||(r.manualMeta?.year||r.m.year||'');
+      const finalGenre=gen?titleCase(gen):(r.manualMeta?.genre||r.m.genre||'');
+
+      r.manualMeta={artist:finalArtist,title:finalTitle,album:finalAlbum,year:finalYear,genre:finalGenre};
+      r.input.value=clean(finalArtist&&finalArtist!=='—'?`${finalArtist} - ${finalTitle}`:finalTitle);
+      r.tr.cells[2].firstChild.textContent='Correzione manuale applicata';
+    });
+    $('brStatus').textContent=`Correzione manuale applicata a ${target.length} brani. Clicca "Sovrascrivi e salva selezionati in libreria offline" per confermare.`;
+  };
+
+  async function applyRowsToLibrary(targetRows,labelMode){
+    if(!targetRows.length){
+      $('brStatus').textContent='Nessun brano selezionato da sovrascrivere.';
+      return;
+    }
+    if(normBusy)return;begin("Normalizzazione in corso",targetRows.length);
+    let updatedCount=0,addedCount=0;
+    try {
+    for(const r of targetRows){
+      currentWork=r.f.name;
+      const rawVal=r.input.value.trim();
+      const parts=rawVal.split(' - ');
+      const parsedArtist=parts.length>1?parts[0].trim():'';
+      const parsedTitle=parts.length>1?parts.slice(1).join(' - ').trim():rawVal;
+
+      const ref=r.manualMeta||r.bestMatch||{};
+      const normArtist=titleCase(parsedArtist||ref.artist||r.m.artist||'—');
+      const normTitle=titleCase(parsedTitle||ref.title||r.m.title||r.f.name.replace(/\.[^.]+$/,''));
+      const normAlbum=valid(ref.album)?titleCase(ref.album):(valid(r.m.album)?titleCase(r.m.album):'—');
+      const normYear=ref.year||r.m.year||'';
+      const normGenre=ref.genre||r.m.genre||'';
+
+      const existing=tracks.find(t=>
+        (t.file && t.file.name===r.f.name && t.file.size===r.f.size) ||
+        (t.path && t.path===(r.f.webkitRelativePath||r.f.name)) ||
+        (norm(t.artist)===norm(normArtist) && norm(t.title)===norm(normTitle))
+      );
+      if(existing){
+        existing.artist=normArtist;
+        existing.title=normTitle;
+        if(normAlbum!=='—')existing.album=normAlbum;
+        if(normYear)existing.year=normYear;
+        if(normGenre)existing.genre=normGenre;
+        updatedCount++;
+      }else{
+        tracks.push({
+          file:r.f,
+          url:URL.createObjectURL(r.f),
+          artist:normArtist,
+          title:normTitle,
+          album:normAlbum,
+          year:normYear,
+          genre:normGenre,
+          path:r.f.webkitRelativePath||r.f.name,
+          fav:false
+        });
+        queue.push(tracks.length-1);
+        addedCount++;
+      }
+      r.input.value=clean(normArtist!=='—'?`${normArtist} - ${normTitle}`:normTitle);
+      r.tr.cells[2].firstChild.textContent='Modificato in memoria';done++;logNorm(r.f.name+' → '+normArtist+' - '+normTitle);monitor();if(done%20===0)await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    render();
+    showDetails();
+    try{
+      phase="Salvataggio catalogo in corso";monitor();
+      await saveNamedLibrary('default','Libreria Principale');
+      $('storage').textContent='Libreria aggiornata e salvata offline.';
+    }catch(e){failed=done;finish('Salvataggio fallito: modifiche solo in memoria');$('brStatus').textContent=`${labelMode}: ${updatedCount} aggiornati, ${addedCount} aggiunti in memoria; salvataggio offline fallito: ${e.message}`;return}
+    saved=done;targetRows.forEach(r=>r.tr.cells[2].firstChild.textContent='Salvato in libreria');finish('Normalizzazione completata');
+    $('brStatus').textContent=`${labelMode}: ${updatedCount} brani sovrascritti, ${addedCount} aggiunti e salvati nella libreria offline.`;
+    } catch(e) {failed=done;finish('Normalizzazione interrotta: '+e.message);$('brStatus').textContent=e.message;}
+  }
+
+  $('brOverwriteSelected').onclick=()=>applyRowsToLibrary(rows.filter(r=>r.check.checked),'Sovrascrittura selezionati');
+  $('brNormalizeLib').onclick=()=>applyRowsToLibrary(rows.filter(r=>r.category==='certain'),'Normalizzazione concordanti');
+
+  $('brScan').onclick=async()=>{
+    if(normBusy)return;const btn=$('brScan');btn.disabled=true;rows=[];begin('Preparazione analisi',0);$('brRows').replaceChildren();$('brToggleAll').checked=false;
+    try{
+      let src=[...$('brSource').files].filter(audio);
+      if(!src.length && $('brLocal').checked && tracks.some(t=>t.file)){
+        src=tracks.filter(t=>t.file).map(t=>t.file);
+      }
+      if(!src.length)throw Error('Scegli una cartella contenente audio oppure importa brani nella libreria.');
+      total=src.length;phase="Analisi in corso";monitor();
+      const refs=[...extra];
+      for(const f of [...$('brRef').files].filter(audio))refs.push(await read(f));
+      if($('brLocal').checked)refs.push(...tracks);
+      const index=new Map();
+      for(const t of refs){
+        if(!valid(t.artist)||!valid(t.title))continue;
+        const k=norm(t.artist)+'|'+norm(t.title);
+        if(!index.has(k))index.set(k,[]);
+        index.get(k).push(t);
+      }
+      for(const f of src){
+        currentWork=f.name;
+        $('brStatus').textContent=`Analisi ${rows.length+1}/${src.length}`;
+        const m=await read(f),stem=f.name.replace(/\.[^.]+$/,''),ext=f.name.slice(stem.length);
+        let matches=valid(m.artist)&&valid(m.title)?index.get(norm(m.artist)+'|'+norm(m.title))||[]:[];
+        if(valid(m.album)&&matches.some(t=>norm(t.album)===norm(m.album)))matches=matches.filter(t=>norm(t.album)===norm(m.album));
+        const names=[...new Set(matches.map(t=>clean(t.artist+' - '+t.title)))];
+        const suggested=names.length===1?names[0]:valid(m.artist)&&valid(m.title)?clean(m.artist+' - '+m.title):stem;
+        const tr=document.createElement('tr'),check=document.createElement('input'),input=document.createElement('input');
+        check.type='checkbox';check.style.width='auto';check.checked=names.length===1&&suggested+ext!==f.name;
+        check.onchange=refreshSelectionUI;
+        input.value=suggested;input.style.width='100%';
+        input.oninput=()=>{
+          if(!check.checked){check.checked=true;refreshSelectionUI()}
+        };
+        for(const val of [check,f.webkitRelativePath||f.name,names.length===1?'Artista + titolo concordanti':names.length>1?'Ambiguo – verifica':valid(m.artist)&&valid(m.title)?'Solo tag locali – verifica':'Tag insufficienti',input]){
+          const td=document.createElement('td');
+          if(typeof val==='string'){td.textContent=val;td.title=val}else td.append(val);
+          tr.append(td);
+        }
+        $('brRows').append(tr);
+        rows.push({
+          f,ext,check,input,m,tr,matches,refs,
+          bestMatch:matches[0]||null,
+          manualMeta:null,
+          category:names.length===1?"certain":names.length>1?"multiple":valid(m.artist)||valid(m.title)?"partial":"unknown"
+        });
+        enhance(rows.at(-1));done=rows.length;monitor();
+      }
+      refreshSelectionUI();
+      const concordantCnt=rows.filter(r=>r.category==='certain').length;
+      const discordantCnt=rows.length-concordantCnt;
+      $('brStatus').textContent=`${rows.length} brani analizzati (${concordantCnt} concordanti, ${discordantCnt} discordanti); ${refs.length} riferimenti.`;
+      finish('Analisi completata – in attesa di conferma');
+    }catch(e){finish('Analisi interrotta: '+e.message);$('brStatus').textContent=e.message}finally{btn.disabled=false}
+  };
+
+  const controls=document.createElement('div');
+  controls.innerHTML=`<p><button id="brMore">Aggiungi cartelle di riferimento</button> <button id="brImport">Importa catalogo JSON</button> <button id="brExport">Esporta catalogo</button> <button id="brForget">Svuota riferimenti</button></p><input hidden id="brMoreFiles" type="file" webkitdirectory multiple><input hidden id="brJson" type="file" accept=".json"><p id="brCount"></p><label>Filtra risultati <select id="brFilter"><option value="">Tutti</option><option value="certain">Concordanti</option><option value="discordant">Tutti i discordanti</option><option value="partial">Parziali</option><option value="multiple">Multipli</option><option value="unknown">Non riconosciuti</option></select></label>`;
+  d.insertBefore(controls,$('brStatus'));
+  const count=()=>{$('brCount').textContent=extra.length+' riferimenti aggiuntivi'};
+  function addRefs(items){
+    const map=new Map(extra.map(t=>[[t.artist,t.title,t.album].map(norm).join('|'),t]));
+    for(const t of items)if(valid(t.artist)&&valid(t.title))map.set([t.artist,t.title,t.album].map(norm).join('|'),{artist:String(t.artist),title:String(t.title),album:String(t.album||'')});
+    extra=[...map.values()];count();
+    try{localStorage.setItem('mm21refs',JSON.stringify(extra))}catch{$('brCount').textContent+=' • memoria permanente non disponibile'}
+  }
+  try{addRefs(JSON.parse(localStorage.getItem('mm21refs')||'[]'))}catch{}
+
+  $('brMore').onclick=()=>$('brMoreFiles').click();
+  $('brMoreFiles').onchange=async e=>{const items=[];for(const f of [...e.target.files].filter(audio))items.push(await read(f));addRefs(items);e.target.value=''};
+  $('brImport').onclick=()=>$('brJson').click();
+  $('brJson').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x))throw Error('Serve un array JSON di oggetti artist, title, album');addRefs(x.filter(t=>t&&typeof t==='object'))}catch(err){$('brCount').textContent=err.message}e.target.value=''};
+  $('brExport').onclick=()=>downloadCopy(new Blob([JSON.stringify(extra,null,2)],{type:'application/json'}),'MusicMatch-riferimenti.json');
+  $('brForget').onclick=()=>{if(confirm('Svuotare i riferimenti aggiuntivi?')){extra=[];addRefs([])}};
+  $('brFilter').onchange=()=>{
+    const v=$('brFilter').value;
+    rows.forEach(r=>{
+      if(!v)r.tr.hidden=false;
+      else if(v==='discordant')r.tr.hidden=(r.category==='certain');
+      else r.tr.hidden=(r.category!==v);
+    });
+    refreshSelectionUI();
+  };
+
+  function enhance(r){
+    const cell=r.tr.cells[2],button=document.createElement('button');
+    button.textContent='Modifica manuale';cell.append(document.createElement('br'),button);
+    const onlineReview=document.createElement('button');
+    onlineReview.textContent='Cerca online';onlineReview.style.marginLeft='4px';onlineReview.onclick=()=>openNet(r);cell.append(onlineReview);
+    button.onclick=()=>{
+      const review=document.createElement('dialog');
+      review.style.cssText='width:min(720px,90vw);max-height:85vh;overflow:auto';
+      review.innerHTML=`
+        <div class="dialog-header">
+          <h3 style="margin:0">Verifica singolo brano</h3>
+          <div class="dialog-header-actions">
+            <button id="revApplyTop" class="primary">Applica e chiudi</button>
+            <button id="revX" aria-label="Chiudi">✕</button>
+          </div>
+        </div>
+        <p></p>
+        <audio controls></audio>
+        <label>Artista <input></label>
+        <label>Titolo <input></label>
+        <label>Album <input></label>
+        <label>Anno <input></label>
+        <label>Genere <input></label>
+        <label>Cerca riferimenti <input></label>
+        <div></div>
+        <div class="dialog-footer">
+          <button id="revClose">Chiudi</button>
+          <button id="revApply" class="primary">Applica e chiudi</button>
+        </div>
+      `;
+      document.body.append(review);review.querySelector('p').textContent=r.f.name;
+      const url=URL.createObjectURL(r.f);review.querySelector('audio').src=url;
+      const [artist,title,album,year,genre,q]=review.querySelectorAll('input');
+      const cur=r.manualMeta||r.bestMatch||r.m;
+      artist.value=cur.artist||'';title.value=cur.title||'';album.value=cur.album||'';
+      year.value=cur.year||'';genre.value=cur.genre||'';
+      q.value=[cur.artist,cur.title].filter(Boolean).join(' ');
+      const results=review.querySelector('div:not(.dialog-header):not(.dialog-header-actions):not(.dialog-footer)');
+      function search(){
+        results.replaceChildren();
+        const words=norm(q.value).split(' ').filter(Boolean);
+        const unique=new Map([...r.refs,...extra].filter(t=>valid(t.artist)&&valid(t.title)).map(t=>[[t.artist,t.title,t.album].map(norm).join('|'),t]));
+        const candidates=[...unique.values()].map(t=>({t,score:weighted({artist:artist.value,title:title.value,album:album.value},t),hits:words.filter(w=>norm([t.artist,t.title,t.album].join(' ')).includes(w)).length})).filter(x=>x.hits||(!words.length&&x.score)).sort((a,b)=>b.score-a.score||b.hits-a.hits).slice(0,30);
+        for(const {t,score} of candidates){
+          const b=document.createElement('button');
+          b.textContent=score+'% compatibilità tag — '+[t.artist,t.title,t.album].filter(Boolean).join(' • ');
+          b.style.display='block';b.style.margin='4px 0';
+          b.onclick=()=>{artist.value=t.artist||'';title.value=t.title||'';album.value=t.album||''};
+          results.append(b);
+        }
+        if(!candidates.length)results.textContent='Nessun risultato locale. Modifica la ricerca o i campi.';
+      }
+      q.oninput=search;artist.oninput=title.oninput=album.oninput=search;search();
+      const applyAndClose=()=>{
+        const name=clean([artist.value,title.value].filter(Boolean).join(' - '));
+        if(name){
+          r.input.value=name;r.check.checked=true;
+          r.manualMeta={artist:artist.value.trim(),title:title.value.trim(),album:album.value.trim(),year:year.value.trim(),genre:genre.value.trim()};
+          if(valid(r.manualMeta.artist)&&valid(r.manualMeta.title))addRefs([r.manualMeta]);
+          cell.firstChild.textContent='Modificato manualmente';
+          refreshSelectionUI();
+          review.close();$('brFilter').onchange();
+        }
+      };
+      review.querySelector('#revApply').onclick=applyAndClose;
+      review.querySelector('#revApplyTop').onclick=applyAndClose;
+      review.querySelector('#revClose').onclick=()=>review.close();
+      review.querySelector('#revX').onclick=()=>review.close();
+      review.onclose=()=>{URL.revokeObjectURL(url);review.remove()};
+      review.showModal();
+    };
+  }
+
+  $('brSave').onclick=async()=>{
+    if(normBusy)return;const selected=rows.filter(r=>r.check.checked);
+    if(!selected.length)return $('brStatus').textContent='Seleziona almeno una copia.';
+    if(!window.showDirectoryPicker)return $('brStatus').textContent='Usa Chrome o Edge con accesso alle cartelle abilitato.';
+    let count=0;
+    try{
+      const dest=await showDirectoryPicker({mode:'readwrite'});
+      const used=new Set();
+      for await(const [name] of dest.entries())used.add(name.toLowerCase());
+      for(const r of selected){
+        let stem=clean(r.input.value);
+        if(!stem)continue;
+        if(/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(stem))stem='_'+stem;
+        let name=stem+r.ext,n=2;
+        while(used.has(name.toLowerCase()))name=stem+' ('+n+++')'+r.ext;
+        used.add(name.toLowerCase());
+        const h=await dest.getFileHandle(name,{create:true}),w=await h.createWritable();
+        await w.write(r.f);await w.close();count++;
+      }
+      $('brStatus').textContent=`${count} copie salvate. Originali invariati.`;
+    }catch(e){$('brStatus').textContent=`${count} copie salvate prima dell'interruzione: ${e.message}`}
+  };
+
+  const online=document.createElement('dialog');
+  online.style.cssText='width:min(900px,94vw);max-height:85vh;overflow:auto';
+  online.innerHTML=`<div class="dialog-header"><h2 style="margin:0">Cataloghi musicali online</h2><div class="dialog-header-actions"><button id="netClose">✕</button></div></div><p>Ricerca facoltativa: vengono inviati solo i termini di ricerca o l’impronta inserita. Le chiavi API restano in memoria.</p><label>Artista <input id="netArtist"></label><label>Titolo <input id="netTitle"></label><label>Album <input id="netAlbum"></label><label>Discogs token <input type="password" id="netDisc"></label><label>Last.fm API key <input type="password" id="netLast"></label><label>AcoustID API key <input type="password" id="netAc"></label><label>Impronta Chromaprint (fpcalc) <input id="netFp"></label><label>Durata in secondi <input type="number" id="netDur" min="1"></label><button id="netMB" class="primary">MusicBrainz</button> <button id="netDG">Discogs</button> <button id="netLF">Last.fm</button> <button id="netAI">AcoustID</button><p id="netStatus"></p><div id="netResults"></div><div class="dialog-footer"><button id="netCloseBottom">Chiudi</button></div>`;
+  document.body.append(online);
+  let netTarget=null;
+  const netButton=document.createElement('button');netButton.textContent='Cataloghi online';$('brMore').after(netButton);
+  function openNet(r=null){netTarget=r;$('netArtist').value=r?.m.artist||'';$('netTitle').value=r?.m.title||'';$('netAlbum').value=r?.m.album||'';$('netResults').replaceChildren();$('netStatus').textContent='';online.showModal()}
+  netButton.onclick=()=>openNet();
+  $('netClose').onclick=()=>online.close();
+  $('netCloseBottom').onclick=()=>online.close();
+
+  async function getNet(url){throw Error('Servizi online disabilitati nella versione offline')}
+  function showNet(items){
+    $('netResults').replaceChildren();
+    $('netStatus').textContent=items.length+' risultati. Verifica prima di applicare.';
+    for(const t of items.slice(0,40)){
+      if(!t.artist||!t.title)continue;
+      const line=document.createElement('div');line.style.cssText='padding:10px;border-bottom:1px solid var(--border)';
+      const label=document.createElement('p');label.textContent=[t.artist,t.title,t.album,t.source].filter(Boolean).join(' • ');
+      line.append(label);
+      const save=document.createElement('button');save.textContent='Aggiungi al catalogo';save.onclick=()=>{addRefs([t]);save.disabled=true};line.append(save);
+      if(netTarget){
+        const apply=document.createElement('button');apply.textContent='Conferma nome e chiudi';apply.className='primary';apply.style.marginLeft='6px';
+        apply.onclick=()=>{
+          const r=netTarget;r.input.value=clean(t.artist+' - '+t.title);r.check.checked=true;r.category='certain';
+          r.bestMatch=t;
+          r.tr.cells[2].firstChild.textContent='Confermato da '+t.source;addRefs([t]);refreshSelectionUI();online.close();$('brFilter').onchange();
+        };
+        line.append(apply);
+      }
+      if(t.release){
+        const cover=document.createElement('button');cover.textContent='Cerca copertina';cover.style.marginLeft='6px';
+        cover.onclick=async()=>{try{const x=await getNet('https://coverartarchive.org/release/'+encodeURIComponent(t.release));const img=x.images.find(i=>i.front)||x.images[0];if(!img)throw Error('Copertina assente');const link=document.createElement('a');link.href=img.image;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' Apri immagine originale';line.append(link);cover.disabled=true}catch(e){$('netStatus').textContent=e.message}};
+        line.append(cover);
+      }
+      $('netResults').append(line);
+    }
+  }
+  const escLucene=s=>s.replace(/[+\-!(){}\[\]^"~*?:\\/]/g,'\\$&');
+  let busy=false;
+  async function runNet(fn){if(busy)return;busy=true;$('netStatus').textContent='Ricerca in corso…';$('netResults').replaceChildren();try{showNet(await fn())}catch(e){$('netStatus').textContent='Ricerca non riuscita: '+e.message}finally{busy=false}}
+
+  $('netMB').onclick=()=>runNet(async()=>{const q=[['artist','netArtist'],['recording','netTitle'],['release','netAlbum']].filter(([k,id])=>$(id).value.trim()).map(([k,id])=>k+':"'+escLucene($(id).value.trim())+'"').join(' AND ');if(!q)throw Error('Inserisci almeno un campo');const x=await getNet('https://musicbrainz.org/ws/2/recording?'+new URLSearchParams({query:q,fmt:'json',limit:'25'}));return (x.recordings||[]).map(t=>({artist:t['artist-credit']?.map(a=>a.name+(a.joinphrase||'')).join(''),title:t.title,album:t.releases?.[0]?.title,release:t.releases?.[0]?.id,source:'MusicBrainz'}))});
+  $('netDG').onclick=()=>runNet(async()=>{if(!$('netDisc').value)throw Error('Serve token Discogs');const q=new URLSearchParams({type:'release',artist:$('netArtist').value,track:$('netTitle').value,release_title:$('netAlbum').value,token:$('netDisc').value,per_page:'20'});const x=await getNet('https://api.discogs.com/database/search?'+q);const out=[];for(const t of (x.results||[]).slice(0,5)){await new Promise(r=>setTimeout(r,1100));const z=await getNet('https://api.discogs.com/releases/'+Number(t.id)+'?'+new URLSearchParams({token:$('netDisc').value}));for(const tr of z.tracklist||[]){if($('netTitle').value&&!norm(tr.title).includes(norm($('netTitle').value)))continue;out.push({artist:(tr.artists||z.artists||[]).map(a=>a.name).join(', '),title:tr.title,album:z.title,source:'Discogs'})}}return out});
+  $('netLF').onclick=()=>runNet(async()=>{if(!$('netLast').value||!$('netTitle').value)throw Error('Servono chiave Last.fm e titolo');const x=await getNet('https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'track.search',track:$('netTitle').value,artist:$('netArtist').value,api_key:$('netLast').value,format:'json',limit:'30'}));if(x.error)throw Error(x.message);return (x.results?.trackmatches?.track||[]).map(t=>({artist:t.artist,title:t.name,source:'Last.fm'}))});
+  $('netAI').onclick=()=>runNet(async()=>{if(!$('netAc').value||!$('netFp').value||!Number($('netDur').value))throw Error('Servono chiave, impronta Chromaprint e durata');const x=await getNet('https://api.acoustid.org/v2/lookup?'+new URLSearchParams({client:$('netAc').value,fingerprint:$('netFp').value,duration:$('netDur').value,meta:'recordings releasegroups',format:'json'}));if(x.status!=='ok')throw Error(x.error?.message||'AcoustID non disponibile');return (x.results||[]).flatMap(t=>(t.recordings||[]).map(r=>({artist:r.artists?.map(a=>a.name).join(', '),title:r.title,album:r.releasegroups?.[0]?.title,source:'AcoustID '+Math.round(t.score*100)+'%'})))});
+
+  const batch=document.createElement('div');
+  batch.innerHTML=`<p><button id="batchGo">Ricerca discordanti in tutti i cataloghi</button> <button id="batchStop">Interrompi</button> <button id="batchReport">Esporta rapporto</button> <button id="albumArt">Copertine album</button></p><p id="batchStatus"></p>`;
+  d.insertBefore(batch,$('brStatus'));
+  let running=false,stopBatch=false;const pause=ms=>new Promise(r=>setTimeout(r,ms));
+  function queryFields(r){const stem=r.f.name.replace(/\.[^.]+$/,'');const parts=stem.split(' - ');return {artist:valid(r.m.artist)?r.m.artist:parts.length>1?parts.shift():'',title:valid(r.m.title)?r.m.title:parts.join(' - '),album:valid(r.m.album)?r.m.album:''}}
+  async function lookupBatch(r){
+    const q=queryFields(r),out=[],errors=[];
+    const attempt=async(name,fn)=>{if(stopBatch)return;try{out.push(...await fn())}catch(e){errors.push(name+': '+e.message)}await pause(1100)};
+    if(!q.title||/^(track|audio|brano)?\s*\d+$/i.test(q.title))return {out,errors:['Titolo insufficiente']};
+    await attempt('MusicBrainz',async()=>{const query='recording:"'+escLucene(q.title)+'"'+(q.artist?' AND artist:"'+escLucene(q.artist)+'"':'');const x=await getNet('https://musicbrainz.org/ws/2/recording?'+new URLSearchParams({query,fmt:'json',limit:'12'}));return (x.recordings||[]).map(t=>({artist:t['artist-credit']?.map(a=>a.name+(a.joinphrase||'')).join(''),title:t.title,album:t.releases?.[0]?.title,release:t.releases?.[0]?.id,source:'MusicBrainz'}))});
+    if($('netLast').value)await attempt('Last.fm',async()=>{const x=await getNet('https://ws.audioscrobbler.com/2.0/?'+new URLSearchParams({method:'track.search',track:q.title,artist:q.artist,api_key:$('netLast').value,format:'json',limit:'12'}));if(x.error)throw Error(x.message);return (x.results?.trackmatches?.track||[]).map(t=>({artist:t.artist,title:t.name,source:'Last.fm'}))});
+    if($('netDisc').value)await attempt('Discogs',async()=>{const x=await getNet('https://api.discogs.com/database/search?'+new URLSearchParams({type:'release',artist:q.artist,track:q.title,token:$('netDisc').value,per_page:'3'}));let result=[];for(const t of x.results||[]){if(stopBatch)break;await pause(1100);const z=await getNet('https://api.discogs.com/releases/'+Number(t.id)+'?'+new URLSearchParams({token:$('netDisc').value}));for(const tr of z.tracklist||[])if(norm(tr.title)===norm(q.title))result.push({artist:(tr.artists||z.artists||[]).map(a=>a.name).join(', '),title:tr.title,album:z.title,source:'Discogs'})}return result});
+    return {out:out.filter(t=>t.artist&&t.title),errors};
+  }
+  $('batchGo').onclick=async()=>{
+    if(running)return;
+    if(!confirm('Inviare i termini dei brani discordanti ai cataloghi online? Nessun audio verrà inviato.'))return;
+    running=true;stopBatch=false;$('brScan').disabled=true;
+    const pending=rows.filter(r=>r.category!=='certain');
+    try{
+      for(let i=0;i<pending.length&&!stopBatch;i++){
+        const r=pending[i];$('batchStatus').textContent=`Ricerca ${i+1}/${pending.length}: ${r.f.name}`;
+        const result=await lookupBatch(r);r.online=result.out;r.onlineErrors=result.errors;
+        let b=r.tr.querySelector('.batchReview');
+        if(!b){b=document.createElement('button');b.className='batchReview';b.style.marginLeft='4px';r.tr.cells[2].append(b)}
+        b.textContent=`Risultati online (${r.online.length})`;
+        b.onclick=()=>{openNet(r);showNet(r.online);$('netStatus').textContent+=r.onlineErrors.length?' • '+r.onlineErrors.join(' • '):''};
+      }
+    }finally{running=false;$('brScan').disabled=false;$('batchStatus').textContent=stopBatch?'Ricerca interrotta.':'Ricerca conclusa.'}
+  };
+  $('batchStop').onclick=()=>{stopBatch=true};
+  $('batchReport').onclick=()=>downloadCopy(new Blob([JSON.stringify(rows.map(r=>({file:r.f.name,category:r.category,proposed:r.input.value,confirmed:r.check.checked,results:r.online||[],errors:r.onlineErrors||[]})),null,2)],{type:'application/json'}),'MusicMatch-rapporto.json');
+  $('albumArt').onclick=()=>{
+    const w=document.createElement('dialog');
+    w.innerHTML='<div class="dialog-header"><h3 style="margin:0">Copertine album</h3><div class="dialog-header-actions"><button id="artX">✕</button></div></div><p>Seleziona un album dai risultati online disponibili.</p><div></div><div class="dialog-footer"><button id="artClose">Chiudi</button></div>';
+    const list=w.querySelector('div:not(.dialog-header):not(.dialog-header-actions):not(.dialog-footer)'),seen=new Set();
+    for(const r of rows)for(const t of r.online||[]){
+      if(!t.release||seen.has(t.release))continue;seen.add(t.release);
+      const b=document.createElement('button');b.textContent=[t.artist,t.album].filter(Boolean).join(' — ');b.style.display='block';b.style.margin='4px 0';
+      b.onclick=()=>alert('Servizio online disabilitato');
+      list.append(b);
+    }
+    if(!seen.size)list.textContent='Nessun album con identificativo MusicBrainz. Esegui prima la ricerca online.';
+    w.querySelector('#artClose').onclick=()=>w.close();
+    w.querySelector('#artX').onclick=()=>w.close();
+    w.onclose=()=>w.remove();document.body.append(w);w.showModal();
+  };
+})();
+
+
+// 1.9c: local list audit and temporary resource cleanup
+(()=>{
+const key='musicstudio19c.baseline';let baseline=null;
+try{baseline=JSON.parse(localStorage.getItem(key)||'null')}catch{}
+const snapshot=()=>{const rows=tracks.map(t=>({path:t.path||t.file?.name||'',size:t.file?.size??null,modified:t.file?.lastModified??null,title:t.title||'',artist:t.artist||'',album:t.album||'',year:t.year||'',genre:t.genre||'',fav:!!t.fav}));return {rows,queue:queue.map(i=>rows[i]?.path||''),date:new Date().toISOString()}};
+$('cacheClean').onclick=()=>{if(!confirm('Liberare le risorse temporanee? Il lettore verrà fermato. Gli archivi e le liste saranno conservati.'))return;
+a.pause();a.removeAttribute('src');a.load();current=-1;
+for(const t of tracks){if(t.url)URL.revokeObjectURL(t.url);t.url=t.file?URL.createObjectURL(t.file):null}
+if(coverURL){URL.revokeObjectURL(coverURL);coverURL=null}showDetails();render();$('now').textContent='Nessun brano in riproduzione';$('status').textContent='Risorse audio temporanee rinnovate. Archivi conservati.';
+};
+$('listCheck').onclick=()=>{const d=document.createElement('dialog');d.style.cssText='max-width:90vw;width:650px;max-height:80vh;overflow:auto';const h=document.createElement('h2');h.textContent='Controllo liste modificate';d.append(h);const out=document.createElement('pre');out.style.whiteSpace='pre-wrap';d.append(out);
+const refresh=()=>{const n=snapshot();if(!baseline){out.textContent='Nessun riferimento. Salva la lista corrente per confrontarla in seguito.';return}const old=new Map(baseline.rows.map(x=>[x.path,x])),now=new Map(n.rows.map(x=>[x.path,x]));const lines=[];for(const [p,x] of now){if(!old.has(p))lines.push('AGGIUNTO: '+p);else{const y=old.get(p);const fields=Object.keys(x).filter(k=>x[k]!==y[k]);if(fields.length)lines.push('MODIFICATO: '+p+' — '+fields.join(', '))}}for(const p of old.keys())if(!now.has(p))lines.push('RIMOSSO: '+p);if(JSON.stringify(n.queue)!==JSON.stringify(baseline.queue))lines.push('PLAYLIST: ordine o contenuto modificato');out.textContent='Riferimento: '+baseline.date+'\n'+(lines.join('\n')||'Nessuna differenza rilevata')};
+for(const [label,fn] of [['Salva riferimento',()=>{if(baseline&&!confirm('Sostituire il riferimento precedente?'))return;baseline=snapshot();try{localStorage.setItem(key,JSON.stringify(baseline));refresh()}catch{refresh();out.textContent+='\nRiferimento disponibile solo in questa sessione.'}}],['Aggiorna confronto',refresh],['Chiudi',()=>d.close()]]){const b=document.createElement('button');b.textContent=label;b.onclick=fn;d.append(b)}d.onclose=()=>d.remove();document.body.append(d);refresh();d.showModal()};
+})();
+
+render();
+</script>
+</body>
+</html>
