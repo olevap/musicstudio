@@ -13,3 +13,9 @@ Test locali: `sh tests/run.sh`.
 - Permesso MODIFY_AUDIO_SETTINGS per equalizzatore e guadagno.
 - Copie salvate col tipo MIME del file originale (evita estensioni .bin aggiunte da alcuni gestori file).
 - Editor ID3: un campo lasciato vuoto rimuove il tag invece di scrivere un valore vuoto.
+
+## 2.3 – nuova interfaccia dal template
+- Interfaccia nativa ridisegnata come il template HTML: barra menu, schede (Players, Strumenti Audio & ID3, brano corrente), barra laterale con icone, colori verde acqua chiaro/scuro.
+- Pagina "Studio musicale" con monitor attività che si aggiorna dal vivo: anello percentuale, 4 fasi, velocità live, media/picco, tempo rimanente e grafico brani/s.
+- Pagine Libreria (ricerca, brano in riproduzione evidenziato), Librerie offline, Strumenti Audio & ID3 a schede, Lettore.
+- Barra del lettore con tempo trascorso, barra di stato, icona dell'app.

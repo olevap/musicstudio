@@ -1,66 +1,1665 @@
 package it.musicmatch.mobile;
-import androidx.media3.common.*;import androidx.media3.session.*;import com.google.common.util.concurrent.ListenableFuture;import androidx.media3.common.MediaItem;import androidx.media3.common.MediaMetadata;import androidx.media3.common.Player;import androidx.media3.session.MediaController;import androidx.media3.session.SessionToken;import android.app.*;import android.os.*;import android.content.*;import android.database.Cursor;import android.net.Uri;import android.provider.DocumentsContract;import android.media.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.view.*;import android.widget.*;import java.util.*;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.ProgressDialog;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.database.Cursor;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaRecorder;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.DocumentsContract;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Spinner;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
+import com.google.common.util.concurrent.ListenableFuture;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
 public class MainActivity extends Activity {
- int teal=0xff087e83; LinearLayout root,body,bar; TextView title,folder,now; MediaController player; ListenableFuture<MediaController> connection; ArrayList<Track> tracks=new ArrayList<>(); int current=-1; volatile int generation=0; Uri tree; Handler h=new Handler(Looper.getMainLooper()); SeekBar seek; TextView trackName; Button playBtn; boolean playing=false; String page="Libreria";
- static class Track {Uri uri;String name;Track(Uri u,String n){uri=u;name=n;}}
- int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);} TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(dark()?0xffe6eeee:0xff263238);t.setPadding(dp(8),dp(8),dp(8),dp(8));return t;} Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setOnClickListener(v->r.run());return b;}
- public void onCreate(Bundle b){setTheme(getSharedPreferences("audio",0).getBoolean("dark",false)?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);super.onCreate(b);root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(dark()?0xff182426:Color.WHITE);root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});setContentView(root);connection=new MediaController.Builder(this,new SessionToken(this,new ComponentName(this,PlaybackService.class))).buildAsync();connection.addListener(()->{try{player=connection.get();player.addListener(new Player.Listener(){public void onMediaItemTransition(MediaItem item,int reason){sync();}public void onIsPlayingChanged(boolean p){updatePlayButton();}});sync();updatePlayButton();}catch(Exception e){Toast.makeText(this,"Lettore non disponibile",0).show();}},h::post);String saved=getPreferences(0).getString("tree",null);if(saved!=null){tree=Uri.parse(saved);scan();}else render();}
- void sync(){if(player==null)return;MediaItem item=player.getCurrentMediaItem();current=-1;if(item!=null)for(int j=0;j<tracks.size();j++)if(tracks.get(j).uri.toString().equals(item.mediaId)){current=j;break;}String label=item!=null&&item.mediaMetadata.title!=null?item.mediaMetadata.title.toString():(current>=0?tracks.get(current).name:null);if(now!=null)now.setText(label!=null?label:"Seleziona un brano");if(trackName!=null)trackName.setText(label!=null?label:"Nessun brano");}
- void updatePlayButton(){if(playBtn!=null)playBtn.setText(player!=null&&player.isPlaying()?"Ⅱ":"▶");}
- protected void onStart(){super.onStart();h.removeCallbacks(tick);h.post(tick);}
- protected void onStop(){h.removeCallbacks(tick);super.onStop();}
- boolean dark(){return getSharedPreferences("audio",0).getBoolean("dark",false);}
- void audioSettings(){android.content.SharedPreferences p=getSharedPreferences("audio",0);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(8),dp(16),dp(8));Switch enabled=new Switch(this);enabled.setText("Equalizzatore");enabled.setChecked(p.getBoolean("eq",false));l.addView(enabled);String[] keys={"bass","mid","treble","gain"};String[] labels={"Bassi","Medi","Alti","Guadagno manuale (non ReplayGain)"};SeekBar[] sliders=new SeekBar[4];for(int i=0;i<4;i++){final int k=i;TextView label=text(labels[i],14);l.addView(label);SeekBar b=new SeekBar(this);b.setMax(i==3?6:24);int offset=i==3?0:12;b.setProgress(p.getInt(keys[i],0)+offset);label.setText(labels[i]+": "+(b.getProgress()-offset)+" dB");b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int v,boolean user){label.setText(labels[k]+": "+(v-(k==3?0:12))+" dB");}});sliders[i]=b;l.addView(b);}Spinner presets=new Spinner(this);presets.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Personalizzato","Neutro","Rock","Voce","Jazz"}));l.addView(presets);presets.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onNothingSelected(android.widget.AdapterView<?> a){}public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){int[][] values={{0,0,0},{0,0,0},{5,-2,4},{-3,5,1},{3,1,3}};if(pos>0){for(int j=0;j<3;j++)sliders[j].setProgress(12+values[pos][j]);enabled.setChecked(true);}}});Switch rg=new Switch(this);rg.setText("ReplayGain (attenuazione da tag)");rg.setChecked(p.getBoolean("replaygain",false));l.addView(rg);Switch theme=new Switch(this);theme.setText("Tema scuro");theme.setChecked(dark());l.addView(theme);new AlertDialog.Builder(this).setTitle("Audio e aspetto").setView(l).setMessage("Gli effetti dipendono dal dispositivo; il guadagno può causare distorsione.").setPositiveButton("Salva",(d,w)->{boolean changed=theme.isChecked()!=dark();android.content.SharedPreferences.Editor e=p.edit().putBoolean("eq",enabled.isChecked()).putBoolean("dark",theme.isChecked()).putBoolean("replaygain",rg.isChecked());for(int i=0;i<4;i++)e.putInt(keys[i],sliders[i].getProgress()-(i==3?0:12));e.apply();if(changed)recreate();}).setNeutralButton("Azzera",(d,w)->{p.edit().putBoolean("eq",false).putBoolean("replaygain",false).putInt("bass",0).putInt("mid",0).putInt("treble",0).putInt("gain",0).apply();}).setNegativeButton("Annulla",null).show();}
- void choose(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags( Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);if(tree!=null)i.putExtra(DocumentsContract.EXTRA_INITIAL_URI,tree);startActivityForResult(i,10);}
- protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(c==RESULT_OK&&d!=null&&d.getData()!=null&&(r==51||r==52)){transferCatalog(d.getData(),r==51);return;}if(c==RESULT_OK&&d!=null&&d.getData()!=null&&r==21){saveCopy(d.getData());return;}if(c==RESULT_OK&&d!=null&&d.getData()!=null&&r==22){pickCover(d.getData());return;}if(r==10&&c==RESULT_OK&&d!=null&&d.getData()!=null){Uri next=d.getData();try{getContentResolver().takePersistableUriPermission(next,d.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION));}catch(Exception e){Toast.makeText(this,"Accesso non permanente",0).show();}tree=next;remember(next);getPreferences(0).edit().putString("tree",tree.toString()).apply();stop();scan();}}
- void scan(){int token=++generation;Uri source=tree;tracks.clear();render();folder.setText("Scansione cartella…");new Thread(()->{ArrayList<Track> result=new ArrayList<>();String error=null;try{walk(source,DocumentsContract.getTreeDocumentId(source),result,new HashSet<>(),token);}catch(Exception e){error=e.getMessage();}final String err=error;runOnUiThread(()->{if(token!=generation||isFinishing())return;tracks=result;tracks.sort(Comparator.comparing(t->t.name.toLowerCase(Locale.ROOT)));sync();render();if(err!=null)folder.setText("Accesso non riuscito: cambia cartella");});}).start();}
- void walk(Uri base,String id,ArrayList<Track> out,Set<String> seen,int token){if(token!=generation||!seen.add(id))return;Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(base,id);try(Cursor c=getContentResolver().query(children,new String[]{"document_id","_display_name","mime_type"},null,null,null)){if(c==null)return;while(token==generation&&c.moveToNext()){String k=c.getString(0),n=c.getString(1),m=c.getString(2);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(m))walk(base,k,out,seen,token);else if((m!=null&&m.startsWith("audio/"))||(n!=null&&n.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|flac|wav|ogg|opus|m4a|aac|wma)$")))out.add(new Track(DocumentsContract.buildDocumentUriUsingTree(base,k),n));}}}
- void render(){root.removeAllViews();trackName=null;title=text("MusicStudio 2.2",22);title.setTypeface(null,Typeface.BOLD);title.setTextColor(Color.WHITE);title.setBackgroundColor(teal);root.addView(title);folder=text(tree==null?"Nessuna cartella selezionata":DocumentsContract.getTreeDocumentId(tree)+" • "+tracks.size()+" brani",12);root.addView(folder);LinearLayout actions=new LinearLayout(this);actions.addView(button("Cambia cartella",()->choose()),new LinearLayout.LayoutParams(0,-2,1));actions.addView(button("Aggiorna",()->{if(tree!=null){stop();scan();}else choose();}),new LinearLayout.LayoutParams(0,-2,1));root.addView(actions);LinearLayout toolsBar=new LinearLayout(this);toolsBar.addView(button("Preferite",()->favorites()),new LinearLayout.LayoutParams(0,-2,1));toolsBar.addView(button("Strumenti",()->{if(tracks.isEmpty())return;String[] names=new String[tracks.size()];for(int i=0;i<names.length;i++)names[i]=tracks.get(i).name;new AlertDialog.Builder(this).setTitle("Seleziona brano").setItems(names,(d,i)->tools(tracks.get(i))).show();}),new LinearLayout.LayoutParams(0,-2,1));toolsBar.addView(button("Rinomina gruppo",()->batchRename()),new LinearLayout.LayoutParams(0,-2,1));root.addView(toolsBar);LinearLayout extra=new LinearLayout(this);extra.addView(button("Catalogo",()->catalogMenu()),new LinearLayout.LayoutParams(0,-2,1));extra.addView(button("Audio / Tema",()->audioSettings()),new LinearLayout.LayoutParams(0,-2,1));root.addView(extra);LinearLayout monitorActions=new LinearLayout(this);monitorActions.addView(button("Monitor attività",()->monitor()),new LinearLayout.LayoutParams(0,-2,1));monitorActions.addView(button("Modifica manuale",()->manualAll()),new LinearLayout.LayoutParams(0,-2,1));root.addView(monitorActions);body=new LinearLayout(this);body.setOrientation(1);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));if(page.equals("Lettore")){TextView disc=text("♫",90);disc.setGravity(Gravity.CENTER);disc.setTextColor(Color.WHITE);GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff49b9bc,teal});bg.setShape(GradientDrawable.OVAL);disc.setBackground(bg);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(190),dp(190));p.gravity=Gravity.CENTER;p.topMargin=dp(24);body.addView(disc,p);TextView name=text(current>=0?tracks.get(current).name:"Nessun brano",20);name.setGravity(Gravity.CENTER);body.addView(name);trackName=name;}else{EditText search=new EditText(this);search.setSingleLine();search.setHint("Cerca brani");body.addView(search);ListView list=new ListView(this);body.addView(list,new LinearLayout.LayoutParams(-1,0,1));ArrayList<Integer> ids=new ArrayList<>();ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());list.setAdapter(adapter);Runnable fill=()->{ids.clear();adapter.clear();String q=search.getText().toString().toLowerCase(Locale.ROOT);for(int i=0;i<tracks.size();i++)if(SmartText.key(tracks.get(i).name).contains(SmartText.key(q)) || SmartText.similarity(tracks.get(i).name,q)>.75){ids.add(i);adapter.add("♫  "+tracks.get(i).name);}};fill.run();search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int a,int c,int f){}public void onTextChanged(CharSequence s,int a,int b,int c){fill.run();}public void afterTextChanged(android.text.Editable e){}});list.setOnItemClickListener((a,v,p,id)->start(ids.get(p)));list.setOnItemLongClickListener((a,v,p,id)->{tools(tracks.get(ids.get(p)));return true;});}now=text(current>=0?tracks.get(current).name:"Seleziona un brano",14);root.addView(now);seek=new SeekBar(this);seek.setMax(1000);root.addView(seek);seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onStartTrackingTouch(SeekBar s){}public void onStopTrackingTouch(SeekBar s){}public void onProgressChanged(SeekBar s,int p,boolean user){if(user&&player!=null&&player.getDuration()>0)try{player.seekTo(player.getDuration()*p/1000L);}catch(Exception e){}}});bar=new LinearLayout(this);playBtn=button(player!=null&&player.isPlaying()?"Ⅱ":"▶",()->toggle());for(Button b:new Button[]{button("|◀",()->step(-1)),playBtn,button("▶|",()->step(1))})bar.addView(b,new LinearLayout.LayoutParams(0,-2,1));root.addView(bar);LinearLayout nav=new LinearLayout(this);for(String s:new String[]{"Libreria","Lettore"})nav.addView(button(s,()->{page=s;render();}),new LinearLayout.LayoutParams(0,-2,1));root.addView(nav);}
- void remember(Uri u){Set<String> set=new HashSet<>(getPreferences(0).getStringSet("favorites",Collections.emptySet()));set.add(u.toString());getPreferences(0).edit().putStringSet("favorites",set).apply();}
- void favorites(){ArrayList<String> items=new ArrayList<>(getPreferences(0).getStringSet("favorites",Collections.emptySet()));Collections.sort(items);String[] labels=new String[items.size()];for(int i=0;i<labels.length;i++)labels[i]=DocumentsContract.getTreeDocumentId(Uri.parse(items.get(i)));new AlertDialog.Builder(this).setTitle("Cartelle preferite").setItems(labels,(d,i)->{stop();tree=Uri.parse(items.get(i));getPreferences(0).edit().putString("tree",tree.toString()).apply();scan();}).setPositiveButton("Aggiungi cartella",(d,w)->choose()).setNegativeButton("Chiudi",null).show();}
- void stop(){if(player!=null){player.stop();player.clearMediaItems();}current=-1;playing=false;}
- void start(int i){if(i<0||i>=tracks.size()||player==null)return;ArrayList<MediaItem> list=new ArrayList<>();for(Track t:tracks)list.add(new MediaItem.Builder().setUri(t.uri).setMediaId(t.uri.toString()).setMediaMetadata(new MediaMetadata.Builder().setTitle(t.name).build()).build());current=i;player.setMediaItems(list,i,0);player.prepare();player.play();render();}
- void step(int d){if(player!=null&&player.getMediaItemCount()>0){if(d>0)player.seekToNextMediaItem();else player.seekToPreviousMediaItem();}else if(!tracks.isEmpty())start(0);}
- void toggle(){if(player==null)return;if(player.getMediaItemCount()==0){start(0);return;}if(player.isPlaying())player.pause();else player.play();}
- Runnable tick=new Runnable(){public void run(){if(player!=null&&seek!=null&&player.getDuration()>0)seek.setProgress((int)(1000L*player.getCurrentPosition()/player.getDuration()));h.postDelayed(this,500);}};
- protected void onDestroy(){generation++;h.removeCallbacks(tick);if(connection!=null)MediaController.releaseFuture(connection);cancelMic=true;cancelIndex=true;super.onDestroy();}
- Track pending; Map<String,String> changes; byte[] cover; String coverMime;
- void message(String m){Toast.makeText(this,m,Toast.LENGTH_LONG).show();}
- void readTags(Track t){new Thread(()->{String result;android.media.MediaMetadataRetriever r=new android.media.MediaMetadataRetriever();try{r.setDataSource(this,t.uri);int[] keys={7,2,1,9,20};String[] labels={"Titolo","Artista","Album","Durata (ms)","Bitrate"};StringBuilder b=new StringBuilder();for(int i=0;i<keys.length;i++){String v=r.extractMetadata(keys[i]);b.append(labels[i]).append(": ").append(v==null?"—":v).append("\n");}result=b.toString();}catch(Exception e){result=e.toString();}finally{try{r.release();}catch(Exception ignored){}}String report=result;runOnUiThread(()->message(report));}).start();}
- void analyzeVolume(Track t){new Thread(()->{try{double db=VolumeScan.read(this,t.uri);float factor=(float)Math.pow(10,Math.max(-30,Math.min(0,-18-db))/20);runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Analisi RMS (non LUFS)").setMessage(String.format(Locale.ROOT,"Livello %.1f dBFS. Attenuazione proposta %.1f dB. Applicata solo a questo file.",db,20*Math.log10(factor))).setPositiveButton("Salva attenuazione",(d,w)->getSharedPreferences("audio",0).edit().putFloat("rms:"+t.uri,factor).apply()).setNegativeButton("Chiudi",null).show());}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start();}
- void tools(Track t){new AlertDialog.Builder(this).setTitle(t.name).setItems(new String[]{"Rinomina copia","Modifica metadati MP3","Inserisci copertina MP3","Analizza volume (RMS)","Leggi metadati audio"},(d,i)->{if(i==3){analyzeVolume(t);return;}if(i==4){readTags(t);return;}pending=t;changes=null;cover=null;if(i==0){EditText e=new EditText(this);e.setText(t.name);new AlertDialog.Builder(this).setTitle("Nome della copia").setView(e).setPositiveButton("Salva copia",(x,y)->destination(e.getText().toString())).setNegativeButton("Annulla",null).show();}else if(!t.name.toLowerCase(Locale.ROOT).endsWith(".mp3"))message("Modifica tag disponibile solo per MP3");else if(i==1)metadata(t);else{Intent in=new Intent(Intent.ACTION_OPEN_DOCUMENT);in.setType("image/*");in.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(in,22);}}).setNegativeButton("Chiudi",null).show();}
- String[] readMeta(Track t){String[] values=new String[4];Arrays.fill(values,"");MediaMetadataRetriever r=new MediaMetadataRetriever();try{r.setDataSource(this,t.uri);int[] k={MediaMetadataRetriever.METADATA_KEY_TITLE,MediaMetadataRetriever.METADATA_KEY_ARTIST,MediaMetadataRetriever.METADATA_KEY_ALBUM,MediaMetadataRetriever.METADATA_KEY_YEAR};for(int i=0;i<4;i++){String v=r.extractMetadata(k[i]);if(v!=null)values[i]=v;}}catch(Exception e){}finally{try{r.release();}catch(Exception e){}}return values;}
- void metadata(Track t){String[] labels={"Titolo","Artista","Album","Anno"},ids={"TIT2","TPE1","TALB","TYER"},values=readMeta(t);LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText[] fields=new EditText[4];for(int i=0;i<4;i++){fields[i]=new EditText(this);fields[i].setHint(labels[i]);fields[i].setText(values[i]);l.addView(fields[i]);}new AlertDialog.Builder(this).setTitle("Metadati MP3").setView(l).setPositiveButton("Salva copia",(d,w)->{changes=new HashMap<>();for(int i=0;i<4;i++)changes.put(ids[i],fields[i].getText().toString());destination(t.name);}).setNegativeButton("Annulla",null).show();}
- void destination(String name){if(name.trim().isEmpty()||name.contains("/")||name.contains("\\")){message("Nome non valido");return;}Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);String type=null;try{if(pending!=null)type=getContentResolver().getType(pending.uri);}catch(Exception ignored){}i.setType(type!=null?type:"application/octet-stream");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,21);}
- void pickCover(Uri u){try(java.io.InputStream in=getContentResolver().openInputStream(u)){cover=readLimit(in,8*1024*1024);coverMime=getContentResolver().getType(u);if(!"image/jpeg".equals(coverMime)&&!"image/png".equals(coverMime))throw new Exception("Usa JPEG o PNG");destination(pending.name);}catch(Exception e){message(e.getMessage());}}
- static byte[] readLimit(java.io.InputStream in,int max)throws Exception{java.io.ByteArrayOutputStream b=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(b.size()+n>max)throw new Exception("File troppo grande");b.write(buf,0,n);}return b.toByteArray();}
- void saveCopy(Uri dest){Track t=pending;Map<String,String> m=changes;byte[] image=cover;String mime=coverMime;if(t==null)return;new Thread(()->{try(java.io.InputStream in=getContentResolver().openInputStream(t.uri);java.io.OutputStream out=getContentResolver().openOutputStream(dest,"wt")){if(in==null||out==null)throw new Exception("Accesso negato");if(m!=null||image!=null)Id3.update(in,out,m,image,mime);else Id3.copy(in,out);runOnUiThread(()->message("Copia salvata"));}catch(Exception e){runOnUiThread(()->message("Errore: "+e.getMessage()));}}).start();}
- boolean renaming=false;
- void batchRename(){if(renaming||tracks.isEmpty())return;ArrayList<Track> list=new ArrayList<>(tracks);new Thread(()->{ArrayList<Track> selected=new ArrayList<>();ArrayList<String> names=new ArrayList<>();try(Catalog c=new Catalog(this)){for(Track t:list){String[] m=readMeta(t);if(m[0].isEmpty()||m[1].isEmpty()||t.name.lastIndexOf('.')<0)continue;String n=(c.normalize(m[1])+" - "+c.normalize(m[0])).replaceAll("[/:*?<>|]","_").replace((char)92,'_').replace((char)34,'_')+t.name.substring(t.name.lastIndexOf('.'));if(!n.equals(t.name)){selected.add(t);names.add(n);}}}catch(Exception e){runOnUiThread(()->message(e.toString()));return;}runOnUiThread(()->{if(selected.isEmpty()){message("Nessuna modifica proposta");return;}String[] preview=new String[names.size()];boolean[] checked=new boolean[names.size()];Arrays.fill(checked,true);for(int i=0;i<preview.length;i++)preview[i]=selected.get(i).name+" → "+names.get(i);new AlertDialog.Builder(this).setTitle("Anteprima rinomina").setMultiChoiceItems(preview,checked,(d,i,v)->checked[i]=v).setPositiveButton("Applica",(d,w)->applyRename(selected,names,checked)).setNegativeButton("Annulla",null).show();});}).start();}
- void applyRename(ArrayList<Track> list,ArrayList<String> names,boolean[] checked){if(renaming)return;renaming=true;stop();new Thread(()->{org.json.JSONArray log=new org.json.JSONArray();int fail=0;for(int i=0;i<list.size();i++){if(!checked[i])continue;Track t=list.get(i);try{Uri u=DocumentsContract.renameDocument(getContentResolver(),t.uri,names.get(i));if(u==null)throw new Exception();org.json.JSONObject o=new org.json.JSONObject();o.put("uri",u.toString());o.put("old",t.name);log.put(o);getPreferences(0).edit().putString("undo",log.toString()).commit();}catch(Exception e){fail++;}}int f=fail;runOnUiThread(()->{renaming=false;message(log.length()+" rinominati, "+f+" errori");scan();});}).start();}
- void undoRename(){if(renaming)return;new AlertDialog.Builder(this).setTitle("Ripristina nomi originali?").setPositiveButton("Ripristina",(d,w)->{renaming=true;stop();new Thread(()->{org.json.JSONArray remaining=new org.json.JSONArray();try{org.json.JSONArray a=new org.json.JSONArray(getPreferences(0).getString("undo","[]"));for(int i=a.length()-1;i>=0;i--){org.json.JSONObject o=a.getJSONObject(i);try{if(DocumentsContract.renameDocument(getContentResolver(),Uri.parse(o.getString("uri")),o.getString("old"))==null)throw new Exception();}catch(Exception e){remaining.put(o);}}getPreferences(0).edit().putString("undo",remaining.toString()).commit();}catch(Exception e){runOnUiThread(()->message(e.toString()));}runOnUiThread(()->{renaming=false;message("Ripristino: "+remaining.length()+" non riusciti");if(tree!=null)scan();});}).start();}).setNegativeButton("Annulla",null).show();}
- void duplicates(){new Thread(()->{try(Catalog c=new Catalog(this)){String report=c.duplicates();runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Possibili duplicati acustici").setMessage(report).setPositiveButton("Chiudi",null).show());}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start();}
- void catalogFile(boolean export){Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);if(export)i.putExtra(Intent.EXTRA_TITLE,"MusicStudio_catalogo.json");startActivityForResult(i,export?51:52);}
- void transferCatalog(Uri u,boolean export){new Thread(()->{try(Catalog c=new Catalog(this)){if(export){try(java.io.OutputStream o=getContentResolver().openOutputStream(u,"wt")){o.write(c.exportJson().getBytes(java.nio.charset.StandardCharsets.UTF_8));}}else{try(java.io.InputStream in=getContentResolver().openInputStream(u)){c.importJson(new String(readLimit(in,64*1024*1024),java.nio.charset.StandardCharsets.UTF_8));}}runOnUiThread(()->message("Catalogo trasferito"));}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start();}
- void smartMenu(){if(tracks.isEmpty()){message("Importa una cartella");return;}ArrayList<Track> snapshot=new ArrayList<>(tracks);String[] names=new String[snapshot.size()];for(int i=0;i<names.length;i++)names[i]=snapshot.get(i).name;new AlertDialog.Builder(this).setTitle("Brano da riconoscere").setItems(names,(d,i)->smartTrack(snapshot.get(i),snapshot)).setNegativeButton("Chiudi",null).show();}
- void smartTrack(Track t,ArrayList<Track> list){new AlertDialog.Builder(this).setTitle(t.name).setItems(new String[]{"Indicizza come riferimento offline","Cerca nel catalogo offline (testo e audio)","Confronta audio con un altro brano"},(d,i)->{if(i==2){String[] names=new String[list.size()];for(int j=0;j<names.length;j++)names[j]=list.get(j).name;new AlertDialog.Builder(this).setItems(names,(x,j)->new Thread(()->{try{double score=AudioPrint.compare(AudioPrint.read(this,t.uri),AudioPrint.read(this,list.get(j).uri));runOnUiThread(()->message("Somiglianza acustica sperimentale: "+Math.round(score*100)+"%"));}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start()).show();}else smartCatalog(t,i==0);}).show();}
- 
- String referenceLabel(Track t){String[] m=readMeta(t);return m[0].isEmpty()?t.name:(m[1].isEmpty()?m[0]:m[1]+" - "+m[0]);}
- boolean indexing=false; volatile boolean cancelIndex=false;
- void catalogMenu(){new AlertDialog.Builder(this).setTitle("Catalogo intelligente offline").setItems(new String[]{"Riconosci singolo brano","Indicizza cartella corrente","Dizionario: insegna correzione","Statistiche catalogo","Duplicati acustici","Esporta catalogo","Importa catalogo","Annulla ultima rinomina","Ascolta dal microfono"},(d,i)->{if(i==0)smartMenu();else if(i==1)indexFolder();else if(i==2)teach();else if(i==4)duplicates();else if(i==5)catalogFile(true);else if(i==6)catalogFile(false);else if(i==7)undoRename();else if(i==8)microphone();else new Thread(()->{try(Catalog c=new Catalog(this)){c.migrate(this);int n=c.count();runOnUiThread(()->message(n+" riferimenti offline"));}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start();}).show();}
- void teach(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText a=new EditText(this),b=new EditText(this);a.setHint("Testo errato");b.setHint("Testo corretto");l.addView(a);l.addView(b);new AlertDialog.Builder(this).setTitle("Correzione permanente").setView(l).setPositiveButton("Salva",(d,w)->{String x=a.getText().toString(),y=b.getText().toString();if(SmartText.key(x).isEmpty()||y.trim().isEmpty())return;new Thread(()->{try(Catalog c=new Catalog(this)){c.learn(x,y);runOnUiThread(()->message("Correzione salvata"));}catch(Exception e){runOnUiThread(()->message(e.toString()));}}).start();}).setNegativeButton("Annulla",null).show();}
- void indexFolder(){if(indexing||tracks.isEmpty()){message("Nessun brano o indicizzazione già attiva");return;}ArrayList<Track> list=new ArrayList<>(tracks);new AlertDialog.Builder(this).setTitle("Indicizza cartella").setMessage("Usa come riferimenti i nomi e tag attuali. Verifica prima che siano corretti. Nessun file verrà modificato.").setPositiveButton("Avvia",(d,w)->{indexing=true;cancelIndex=false;beginMonitor(list.size());ProgressDialog p=new ProgressDialog(this);p.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);p.setMax(list.size());p.setTitle("Analisi audio offline");p.setCancelable(false);p.setButton(DialogInterface.BUTTON_NEGATIVE,"Interrompi",(x,y)->cancelIndex=true);p.show();new Thread(()->{int ok=0,skip=0,fail=0,done=0;String error="";try(Catalog c=new Catalog(this)){c.migrate(this);for(Track t:list){if(cancelIndex)break;try{String stamp=fileStamp(t.uri);if(c.fresh(t.uri.toString(),stamp))skip++;else{c.put(t.uri.toString(),referenceLabel(t),AudioPrint.read(this,t.uri));c.stamp(t.uri.toString(),stamp);ok++;}}catch(Exception e){fail++;}int n=++done;final int a=ok,b=skip,f=fail;runOnUiThread(()->{p.setProgress(n);updateMonitor(n,list.size(),a,b,f,t.name);});}}catch(Exception e){error=e.toString();}String report=ok+" nuovi, "+skip+" già presenti, "+fail+" errori. "+error;runOnUiThread(()->{indexing=false;monitorState=cancelIndex?"Interrotto":"Terminato";p.dismiss();if(!isFinishing())message(report);});}).start();}).setNegativeButton("Annulla",null).show();}
- void smartCatalog(Track t,boolean save){message("Analisi offline in corso…");new Thread(()->{try(Catalog c=new Catalog(this)){c.migrate(this);String label=referenceLabel(t);int[] fp=AudioPrint.read(this,t.uri);if(save){c.put(t.uri.toString(),label,fp);runOnUiThread(()->message("Riferimento salvato"));}else{List<String> results=c.search(t.uri.toString(),label,fp);String report=results.isEmpty()?"Nessun altro riferimento disponibile":String.join("\n\n",results);runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Riscontri da verificare").setMessage(report).setPositiveButton("Chiudi",null).show());}}catch(Exception e){runOnUiThread(()->message("Analisi non riuscita: "+e.getMessage()));}}).start();}
 
- String fileStamp(Uri uri){try(Cursor c=getContentResolver().query(uri,new String[]{"_size","last_modified","_display_name"},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0)&&!c.isNull(1)&&c.getLong(1)>0)return c.getLong(0)+":"+c.getLong(1)+":"+c.getString(2);}catch(Exception e){}return null;}
- boolean recording=false; volatile boolean cancelMic=false;
- void microphone(){if(recording)return;if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},61);return;}new AlertDialog.Builder(this).setTitle("Riconoscimento offline").setMessage("Registra fino a 12 secondi. Il confronto riguarda i primi 59 secondi dei riferimenti. Nessun audio viene salvato.").setPositiveButton("Ascolta",(d,w)->capture()).setNegativeButton("Annulla",null).show();}
- @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==61&&g.length>0&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)microphone();}
- void capture(){if(recording)return;recording=true;cancelMic=false;if(player!=null)player.pause();ProgressDialog dialog=new ProgressDialog(this);dialog.setMessage("Ascolto e confronto offline…");dialog.setCancelable(false);dialog.setButton(DialogInterface.BUTTON_NEGATIVE,"Interrompi",(d,w)->cancelMic=true);dialog.show();new Thread(()->{String result;AudioRecord rec=null;try{int size=AudioRecord.getMinBufferSize(8000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);if(size<=0)throw new Exception("Microfono non compatibile con 8 kHz");rec=new AudioRecord(MediaRecorder.AudioSource.MIC,8000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(size,4096));if(rec.getState()!=AudioRecord.STATE_INITIALIZED)throw new Exception("Microfono non disponibile");short[] pcm=new short[96000];int n=0;rec.startRecording();while(n<pcm.length&&!cancelMic){int k=rec.read(pcm,n,Math.min(1024,pcm.length-n));if(k<=0)throw new Exception("Lettura microfono fallita");n+=k;}rec.stop();if(cancelMic)result="Interrotto";else{try(Catalog c=new Catalog(this)){result=c.microphone(AudioPrint.pcm(pcm));}}}catch(Exception e){result=e.toString();}finally{if(rec!=null)rec.release();}String report=result;runOnUiThread(()->{recording=false;dialog.dismiss();if(!isFinishing()&&!cancelMic)message(report+"\nCandidati sperimentali, da verificare.");});}).start();}
+    static final String VERSION = "2.3";
 
- int monDone,monTotal,monSaved,monSkipped,monErrors; long monStart; String monitorState="In attesa",monFile=""; final ArrayList<Float> rates=new ArrayList<>();
- void beginMonitor(int total){monDone=monSaved=monSkipped=monErrors=0;monTotal=total;monStart=SystemClock.elapsedRealtime();rates.clear();monitorState="Analisi catalogo";monFile="";}
- void updateMonitor(int done,int total,int saved,int skipped,int errors,String file){monDone=done;monTotal=total;monSaved=saved;monSkipped=skipped;monErrors=errors;monFile=file;rates.add(done*1000f/Math.max(1,SystemClock.elapsedRealtime()-monStart));if(rates.size()>60)rates.remove(0);}
- void monitor(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(8),dp(16),dp(8));TextView status=text(monitorState,18);l.addView(status);int[] counts={monDone,monSaved+monSkipped,monSaved,monErrors};String[] labels={"Analizzati","Riferimenti disponibili","Nuovi salvati","Errori"};for(int i=0;i<counts.length;i++){int percent=monTotal==0?0:Math.round(100f*counts[i]/monTotal);l.addView(text(labels[i]+" · "+counts[i]+" / "+monTotal+" · "+percent+"%",13));ProgressBar b=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);b.setMax(100);b.setProgress(percent);b.setProgressTintList(android.content.res.ColorStateList.valueOf(teal));l.addView(b);}l.addView(text("Ultimo brano: "+monFile,12));l.addView(text("Velocità media cumulativa (brani/s)",12));View chart=new View(this){protected void onDraw(android.graphics.Canvas c){super.onDraw(c);android.graphics.Paint p=new android.graphics.Paint(3);p.setColor(teal);p.setStrokeWidth(dp(2));float max=1;for(float r:rates)max=Math.max(max,r);for(int i=1;i<rates.size();i++)c.drawLine((i-1)*getWidth()/(float)Math.max(1,rates.size()-1),getHeight()*(1-rates.get(i-1)/max),i*getWidth()/(float)Math.max(1,rates.size()-1),getHeight()*(1-rates.get(i)/max),p);}};l.addView(chart,new LinearLayout.LayoutParams(-1,dp(90)));new AlertDialog.Builder(this).setTitle("Monitor attività").setView(l).setPositiveButton("Chiudi",null).setNeutralButton("Pulisci cache",(d,w)->{if(indexing||renaming||recording){message("Attendi la fine delle operazioni");return;}long freed=0;java.io.File[] files=getCacheDir().listFiles();if(files!=null)for(java.io.File f:files)if(f.isFile()){long n=f.length();if(f.delete())freed+=n;}message("Cache liberata: "+freed+" byte. Catalogo conservato.");}).show();}
- void manualAll(){if(tracks.isEmpty()){message("Seleziona una cartella");return;}ArrayList<Track> list=new ArrayList<>(tracks);LinearLayout l=new LinearLayout(this);l.setOrientation(1);EditText filter=new EditText(this);filter.setHint("Filtra brani");l.addView(filter);ListView lv=new ListView(this);l.addView(lv,new LinearLayout.LayoutParams(-1,dp(340)));ArrayList<Track> shown=new ArrayList<>();ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());lv.setAdapter(a);Runnable fill=()->{shown.clear();a.clear();String q=SmartText.key(filter.getText().toString());for(Track t:list)if(SmartText.key(t.name).contains(q)){shown.add(t);a.add(t.name);}};fill.run();filter.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int x,int y,int z){}public void onTextChanged(CharSequence s,int x,int y,int z){fill.run();}public void afterTextChanged(android.text.Editable e){}});lv.setOnItemClickListener((v,row,pos,id)->{Track t=shown.get(pos);if(t.name.toLowerCase(Locale.ROOT).endsWith(".mp3"))metadata(t);else message("Modifica tag disponibile solo per MP3");});new AlertDialog.Builder(this).setTitle("Modifica manuale complessiva").setView(l).setPositiveButton("Chiudi",null).show();}
+    // ---------- stato ----------
+    static class Track { final Uri uri; final String name; Track(Uri u, String n) { uri = u; name = n; } }
+    interface TrackAction { void run(Track t); }
+
+    MediaController player;
+    ListenableFuture<MediaController> connection;
+    ArrayList<Track> tracks = new ArrayList<>();
+    int current = -1;
+    volatile int generation = 0;
+    Uri tree;
+    final Handler h = new Handler(Looper.getMainLooper());
+    String page = "players";
+    boolean scanning = false;
+
+    // ---------- palette del template ----------
+    int cDeep, cMain, cCard, cInput, cHover, cBorder, cText, cMuted, cAccent, cAccentSoft, cGood, cWarn, cBad;
+
+    void palette() {
+        if (dark()) {
+            cDeep = 0xff15181e; cMain = 0xff1d2129; cCard = 0xff232832; cInput = 0xff181b22; cHover = 0xff2b313e;
+            cBorder = 0xff313744; cText = 0xffe6e9ef; cMuted = 0xff8b94a5; cAccent = 0xff21a7aa; cAccentSoft = 0x3321a7aa; cGood = 0xff54d5ae;
+        } else {
+            cDeep = 0xffe2eeee; cMain = 0xfff0f7f7; cCard = Color.WHITE; cInput = 0xfff6faf9; cHover = 0xffe1f0ef;
+            cBorder = 0xffcbdedd; cText = 0xff183536; cMuted = 0xff526e70; cAccent = 0xff087f83; cAccentSoft = 0x29087f83; cGood = 0xff16866b;
+        }
+        cWarn = 0xffb57a18; cBad = 0xffd94343;
+    }
+
+    boolean dark() { return getSharedPreferences("audio", 0).getBoolean("dark", false); }
+
+    // ---------- viste principali ----------
+    LinearLayout root;
+    FrameLayout workspace;
+    TextView now, timeText, statusText, tabSub, trackName, playBtn;
+    SeekBar seek;
+    BaseAdapter libAdapter;
+
+    // monitor
+    Ring mRing; Bar mBar; Chart mChart;
+    TextView mPhase, mSummary, mCurrent, mAction, statLive, statAvg, statCount, statEta;
+    TextView[] stepNum = new TextView[4], stepNote = new TextView[4];
+    Bar[] stepBar = new Bar[4];
+    LinearLayout[] stepCard = new LinearLayout[4];
+
+    // ---------- helper grafici ----------
+    int dp(float n) { return (int) (n * getResources().getDisplayMetrics().density + .5f); }
+
+    GradientDrawable shape(int fill, int stroke, float radius) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(dp(radius));
+        if (stroke != 0) g.setStroke(dp(1), stroke);
+        return g;
+    }
+
+    Drawable ripple(Drawable content, int color) { return new RippleDrawable(ColorStateList.valueOf(color), content, null); }
+
+    TextView label(String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    TextView kicker(String s) {
+        TextView t = label(s, 10, cAccent, true);
+        t.setLetterSpacing(.16f);
+        return t;
+    }
+
+    /** style: 0 normale, 1 primario, 2 piatto (menu) */
+    TextView button(String s, int style, Runnable r) {
+        TextView t = label(s, 14, style == 1 ? Color.WHITE : cText, style == 1);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine();
+        if (style == 2) {
+            t.setPadding(dp(10), dp(6), dp(10), dp(6));
+            t.setBackground(ripple(shape(0x00000000, 0, 8), cHover));
+        } else {
+            t.setPadding(dp(14), dp(9), dp(14), dp(9));
+            t.setBackground(ripple(style == 1 ? shape(cAccent, 0, 9) : shape(cCard, cBorder, 9), style == 1 ? 0x44ffffff : cHover));
+        }
+        t.setOnClickListener(v -> r.run());
+        return t;
+    }
+
+    LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
+
+    LinearLayout.LayoutParams lp(int w, int h, float weight) { return new LinearLayout.LayoutParams(w, h, weight); }
+
+    LinearLayout.LayoutParams margins(LinearLayout.LayoutParams p, int l, int t, int r, int b) {
+        p.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return p;
+    }
+
+    LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+
+    LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
+
+    LinearLayout card() {
+        LinearLayout c = column();
+        c.setBackground(shape(cCard, cBorder, 16));
+        c.setPadding(dp(14), dp(14), dp(14), dp(14));
+        c.setElevation(dp(1));
+        return c;
+    }
+
+    View divider() { View v = new View(this); v.setBackgroundColor(cBorder); return v; }
+
+    /** Disposizione a capo automatico per i pulsanti (come flex-wrap). */
+    static class Flow extends ViewGroup {
+        final int gap;
+        Flow(Context c, int gap) { super(c); this.gap = gap; }
+
+        @Override protected void onMeasure(int ws, int hs) {
+            int max = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? (1 << 29) : MeasureSpec.getSize(ws);
+            int x = 0, y = 0, rowH = 0, width = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                v.measure(MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                int w = v.getMeasuredWidth(), hh = v.getMeasuredHeight();
+                if (x > 0 && x + w > max) { x = 0; y += rowH + gap; rowH = 0; }
+                x += w + gap;
+                rowH = Math.max(rowH, hh);
+                width = Math.max(width, x - gap);
+            }
+            setMeasuredDimension(resolveSize(width, ws), resolveSize(y + rowH, hs));
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int max = r - l, x = 0, y = 0, rowH = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (v.getVisibility() == GONE) continue;
+                int w = v.getMeasuredWidth(), hh = v.getMeasuredHeight();
+                if (x > 0 && x + w > max) { x = 0; y += rowH + gap; rowH = 0; }
+                v.layout(x, y, x + w, y + hh);
+                x += w + gap;
+                rowH = Math.max(rowH, hh);
+            }
+        }
+    }
+
+    /** Barra di avanzamento arrotondata con sfumatura verde acqua. */
+    class Bar extends View {
+        float value; final int heightDp;
+        Bar(int heightDp) { super(MainActivity.this); this.heightDp = heightDp; }
+        void set(float v) { value = Float.isNaN(v) ? 0 : Math.max(0, Math.min(1, v)); invalidate(); }
+
+        @Override protected void onMeasure(int ws, int hs) { setMeasuredDimension(MeasureSpec.getSize(ws), dp(heightDp)); }
+
+        @Override protected void onDraw(Canvas c) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float r = getHeight() / 2f;
+            p.setColor(cBorder);
+            c.drawRoundRect(0, 0, getWidth(), getHeight(), r, r, p);
+            if (value > 0) {
+                float w = Math.max(getHeight(), getWidth() * value);
+                p.setShader(new LinearGradient(0, 0, Math.max(1, w), 0, 0xff087f83, 0xff29b9ad, Shader.TileMode.CLAMP));
+                c.drawRoundRect(0, 0, w, getHeight(), r, r, p);
+            }
+        }
+    }
+
+    /** Anello percentuale del monitor. */
+    class Ring extends View {
+        float value;
+        Ring() { super(MainActivity.this); }
+        void set(float v) { value = Float.isNaN(v) ? 0 : Math.max(0, Math.min(1, v)); invalidate(); }
+
+        @Override protected void onDraw(Canvas c) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float s = dp(7), w = getWidth(), hh = getHeight();
+            RectF r = new RectF(s / 2, s / 2, w - s / 2, hh - s / 2);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(s);
+            p.setColor(cBorder);
+            c.drawArc(r, 0, 360, false, p);
+            p.setColor(cAccent);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            if (value > 0) c.drawArc(r, -90, 360 * value, false, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(cText);
+            p.setTextSize(dp(17));
+            p.setTypeface(Typeface.DEFAULT_BOLD);
+            p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(Math.round(value * 100) + "%", w / 2, hh / 2 - (p.descent() + p.ascent()) / 2, p);
+        }
+    }
+
+    /** Grafico "Andamento reale · brani/s". */
+    class Chart extends View {
+        Chart() { super(MainActivity.this); }
+
+        @Override protected void onDraw(Canvas c) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float w = getWidth(), hh = getHeight();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(dp(1));
+            p.setColor(cMuted);
+            p.setAlpha(60);
+            p.setPathEffect(new DashPathEffect(new float[]{dp(3), dp(4)}, 0));
+            for (int i = 1; i <= 3; i++) c.drawLine(0, hh * i / 4f, w, hh * i / 4f, p);
+            p.setPathEffect(null);
+            int n = rates.size();
+            if (n < 2) return;
+            float max = .01f;
+            for (float r : rates) max = Math.max(max, r);
+            max *= 1.15f;
+            Path line = new Path(), area = new Path();
+            for (int i = 0; i < n; i++) {
+                float x = w * i / (n - 1), y = hh * (1 - rates.get(i) / max);
+                if (i == 0) { line.moveTo(x, y); area.moveTo(x, hh); }
+                line.lineTo(x, y);
+                area.lineTo(x, y);
+            }
+            area.lineTo(w, hh);
+            area.close();
+            Paint f = new Paint(Paint.ANTI_ALIAS_FLAG);
+            f.setColor(cAccent);
+            f.setAlpha(46);
+            c.drawPath(area, f);
+            p.setColor(cAccent);
+            p.setAlpha(255);
+            p.setStrokeWidth(dp(2));
+            c.drawPath(line, p);
+        }
+    }
+
+    // ---------- ciclo di vita ----------
+    @Override public void onCreate(Bundle b) {
+        setTheme(dark() ? R.style.StudioDark : R.style.Studio);
+        super.onCreate(b);
+        palette();
+        root = column();
+        root.setBackgroundColor(cDeep);
+        root.setOnApplyWindowInsetsListener((v, i) -> {
+            v.setPadding(i.getSystemWindowInsetLeft(), i.getSystemWindowInsetTop(), i.getSystemWindowInsetRight(), i.getSystemWindowInsetBottom());
+            return i;
+        });
+        setContentView(root);
+        connection = new MediaController.Builder(this, new SessionToken(this, new ComponentName(this, PlaybackService.class))).buildAsync();
+        connection.addListener(() -> {
+            try {
+                player = connection.get();
+                player.addListener(new Player.Listener() {
+                    @Override public void onMediaItemTransition(MediaItem item, int reason) { sync(); }
+                    @Override public void onIsPlayingChanged(boolean p) { updatePlayButton(); }
+                });
+                sync();
+                updatePlayButton();
+            } catch (Exception e) {
+                message("Lettore non disponibile");
+            }
+        }, h::post);
+        String saved = getPreferences(0).getString("tree", null);
+        if (saved != null) { tree = Uri.parse(saved); scan(); } else render();
+    }
+
+    @Override protected void onStart() { super.onStart(); h.removeCallbacks(tick); h.post(tick); }
+
+    @Override protected void onStop() { h.removeCallbacks(tick); super.onStop(); }
+
+    @Override protected void onDestroy() {
+        generation++;
+        h.removeCallbacks(tick);
+        if (connection != null) MediaController.releaseFuture(connection);
+        cancelMic = true;
+        cancelIndex = true;
+        super.onDestroy();
+    }
+
+    void message(String m) { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); }
+
+    // ---------- interfaccia ----------
+    void render() {
+        root.removeAllViews();
+        mRing = null; libAdapter = null; trackName = null;
+
+        // barra dei menu
+        LinearLayout menubar = column();
+        menubar.setBackgroundColor(cDeep);
+        menubar.setPadding(dp(14), dp(8), dp(8), dp(2));
+        LinearLayout head = row();
+        TextView title = label("🎛 MusicStudio • " + VERSION, 16, cText, true);
+        head.addView(title, lp(0, -2, 1));
+        TextView engine = label(indexing ? "Indicizzazione…" : "Motore locale pronto", 11, cMuted, false);
+        engine.setPadding(dp(6), 0, dp(6), 0);
+        head.addView(engine);
+        menubar.addView(head);
+        HorizontalScrollView menuScroll = new HorizontalScrollView(this);
+        menuScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout menu = row();
+        menu.addView(button("File", 2, this::fileMenu));
+        menu.addView(button("Cambia cartella", 2, this::choose));
+        menu.addView(button("Librerie Offline", 2, () -> show("archivi")));
+        menu.addView(button("Tema", 2, this::toggleTheme));
+        menu.addView(button("Strumenti", 2, () -> show("strumenti")));
+        menu.addView(button("Audio", 2, this::audioSettings));
+        menuScroll.addView(menu);
+        menubar.addView(menuScroll);
+        root.addView(menubar);
+        root.addView(divider(), lp(-1, dp(1)));
+
+        // schede
+        HorizontalScrollView tabScroll = new HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.setBackgroundColor(cDeep);
+        LinearLayout tabs = row();
+        boolean toolsTab = page.equals("strumenti"), playerTab = page.equals("lettore");
+        tabs.addView(tab("Players", !toolsTab && !playerTab, () -> show("players")));
+        tabs.addView(tab("Strumenti Audio & ID3", toolsTab, () -> show("strumenti")));
+        View sub = tab(currentLabel("Nessun brano"), playerTab, () -> show("lettore"));
+        tabSub = (TextView) ((LinearLayout) sub).getChildAt(0);
+        if (!playerTab) tabSub.setTextColor(cMuted);
+        tabs.addView(sub);
+        tabScroll.addView(tabs);
+        root.addView(tabScroll);
+        root.addView(divider(), lp(-1, dp(1)));
+
+        // corpo: barra laterale + area di lavoro
+        LinearLayout body = row();
+        body.setGravity(Gravity.TOP);
+        ScrollView railScroll = new ScrollView(this);
+        railScroll.setVerticalScrollBarEnabled(false);
+        railScroll.setBackgroundColor(cDeep);
+        LinearLayout rail = column();
+        rail.setPadding(dp(4), dp(6), dp(4), dp(6));
+        rail.setGravity(Gravity.CENTER_HORIZONTAL);
+        rail.addView(railButton("💿", "Players", page.equals("players"), () -> show("players")));
+        rail.addView(railButton("🗄", "Libreria", page.equals("libreria"), () -> show("libreria")));
+        rail.addView(railButton("📁", "Cartella", false, this::favorites));
+        rail.addView(railButton("📚", "Archivi", page.equals("archivi"), () -> show("archivi")));
+        rail.addView(railButton("✎", "ID3 Tag", false, this::manualAll));
+        rail.addView(railButton("🖼", "Cover", false, () -> pickTrack("Copertina per", true, this::askCover)));
+        rail.addView(railButton("⇄", "Rinomina", false, this::batchRename));
+        rail.addView(railButton("✨", "Batch", false, this::indexFolder));
+        rail.addView(railButton("🎚", "Audio", false, this::audioSettings));
+        rail.addView(railButton("💾", "Salva", false, () -> catalogFile(true)));
+        rail.addView(railButton("◐", "Tema", false, this::toggleTheme));
+        railScroll.addView(rail);
+        body.addView(railScroll, lp(dp(62), -1));
+        View railLine = divider();
+        body.addView(railLine, lp(dp(1), -1));
+        workspace = new FrameLayout(this);
+        workspace.setBackgroundColor(cMain);
+        body.addView(workspace, lp(0, -1, 1));
+        root.addView(body, lp(-1, 0, 1));
+
+        switch (page) {
+            case "libreria": buildLibrary(); break;
+            case "archivi": buildArchives(); break;
+            case "strumenti": buildTools(); break;
+            case "lettore": buildPlayer(); break;
+            default: buildStudio();
+        }
+
+        // barra del lettore
+        root.addView(divider(), lp(-1, dp(1)));
+        LinearLayout pb = column();
+        pb.setBackgroundColor(cCard);
+        pb.setPadding(dp(10), dp(8), dp(12), dp(2));
+        LinearLayout controls = row();
+        controls.addView(roundButton("⏮", false, () -> step(-1)), margins(lp(dp(42), dp(42)), 0, 0, 6, 0));
+        playBtn = roundButton(player != null && player.isPlaying() ? "Ⅱ" : "▶", true, this::toggle);
+        controls.addView(playBtn, margins(lp(dp(46), dp(46)), 0, 0, 6, 0));
+        controls.addView(roundButton("⏭", false, () -> step(1)), margins(lp(dp(42), dp(42)), 0, 0, 10, 0));
+        LinearLayout info = column();
+        now = label(currentLabel("Seleziona un brano"), 14, cText, true);
+        now.setSingleLine();
+        now.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(now);
+        timeText = label("0:00 / 0:00", 12, cMuted, false);
+        info.addView(timeText);
+        info.setOnClickListener(v -> show("lettore"));
+        controls.addView(info, lp(0, -2, 1));
+        pb.addView(controls);
+        seek = new SeekBar(this);
+        seek.setMax(1000);
+        seek.setProgressTintList(ColorStateList.valueOf(cAccent));
+        seek.setThumbTintList(ColorStateList.valueOf(cAccent));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(cBorder));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
+            public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (user && player != null && player.getDuration() > 0)
+                    try { player.seekTo(player.getDuration() * p / 1000L); } catch (Exception ignored) {}
+            }
+        });
+        pb.addView(seek);
+        root.addView(pb);
+
+        // barra di stato
+        statusText = label("", 11, cMuted, false);
+        statusText.setSingleLine();
+        statusText.setEllipsize(TextUtils.TruncateAt.END);
+        statusText.setBackgroundColor(cDeep);
+        statusText.setPadding(dp(12), dp(5), dp(12), dp(5));
+        root.addView(statusText, lp(-1, -2));
+        updateStatus();
+    }
+
+    void show(String p) { page = p; render(); }
+
+    View tab(String text, boolean active, Runnable r) {
+        LinearLayout t = column();
+        TextView l = label(text, 13, active ? cText : cMuted, active);
+        l.setSingleLine();
+        l.setEllipsize(TextUtils.TruncateAt.END);
+        l.setMaxWidth(dp(220));
+        l.setPadding(dp(14), dp(11), dp(14), dp(9));
+        t.addView(l);
+        View line = new View(this);
+        line.setBackgroundColor(active ? cAccent : 0);
+        t.addView(line, lp(-1, dp(2)));
+        t.setBackground(ripple(shape(active ? cMain : cDeep, 0, 0), cHover));
+        t.setOnClickListener(v -> r.run());
+        return t;
+    }
+
+    View railButton(String icon, String text, boolean active, Runnable r) {
+        LinearLayout b = column();
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, dp(7), 0, dp(7));
+        TextView i = label(icon, 18, active ? cAccent : cText, false);
+        i.setGravity(Gravity.CENTER);
+        b.addView(i);
+        TextView t = label(text, 10, active ? cAccent : cMuted, active);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine();
+        b.addView(t);
+        b.setBackground(ripple(shape(active ? cHover : 0x00000000, 0, 12), cHover));
+        b.setOnClickListener(v -> r.run());
+        LinearLayout.LayoutParams p = lp(dp(54), -2);
+        p.bottomMargin = dp(3);
+        b.setLayoutParams(p);
+        return b;
+    }
+
+    TextView roundButton(String s, boolean primary, Runnable r) {
+        TextView t = label(s, primary ? 18 : 16, primary ? Color.WHITE : cText, true);
+        t.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(primary ? cAccent : cInput);
+        if (!primary) g.setStroke(dp(1), cBorder);
+        t.setBackground(ripple(g, primary ? 0x44ffffff : cHover));
+        t.setOnClickListener(v -> r.run());
+        return t;
+    }
+
+    ScrollView page(LinearLayout content) {
+        ScrollView s = new ScrollView(this);
+        s.setFillViewport(true);
+        content.setPadding(dp(12), dp(14), dp(12), dp(20));
+        s.addView(content);
+        workspace.addView(s, new FrameLayout.LayoutParams(-1, -1));
+        return s;
+    }
+
+    TextView heading(String s) { TextView t = label(s, 24, cText, true); t.setPadding(0, 0, 0, dp(10)); return t; }
+
+    String folderName() {
+        if (tree == null) return "Nessuna cartella selezionata";
+        return DocumentsContract.getTreeDocumentId(tree).replaceFirst("^primary:", "Memoria interna/");
+    }
+
+    String currentLabel(String fallback) {
+        if (player != null && player.getCurrentMediaItem() != null && player.getCurrentMediaItem().mediaMetadata.title != null)
+            return player.getCurrentMediaItem().mediaMetadata.title.toString();
+        return current >= 0 && current < tracks.size() ? tracks.get(current).name : fallback;
+    }
+
+    void updateStatus() {
+        if (statusText == null) return;
+        String s = scanning ? "Scansione cartella…" : tracks.size() + " brani in libreria • " + folderName();
+        if (indexing) s = "Indicizzazione " + monDone + " / " + monTotal + " • " + s;
+        statusText.setText(s);
+    }
+
+    // ---------- pagina Players (Studio musicale) ----------
+    void buildStudio() {
+        LinearLayout c = column();
+        c.addView(heading("Studio musicale"));
+        Flow chips = new Flow(this, dp(8));
+        chips.addView(button("📚 Librerie Offline", 0, () -> show("archivi")));
+        chips.addView(button("↗ Elabora brano", 0, this::smartMenu));
+        chips.addView(button("↗ Elabora playlist", 0, this::indexFolder));
+        chips.addView(button("＋ Aggiungi cartella", 1, this::choose));
+        c.addView(chips, margins(lp(-1, -2), 0, 0, 0, 14));
+
+        LinearLayout panel = card();
+        panel.addView(kicker("MONITOR ATTIVITÀ"));
+        panel.addView(label("Indicizzazione catalogo", 17, cText, true), margins(lp(-2, -2), 0, 2, 0, 10));
+        Flow actions = new Flow(this, dp(8));
+        mAction = button(indexing ? "Interrompi" : "Avvia controllo", 1, () -> { if (indexing) { cancelIndex = true; mAction.setText("Interruzione…"); } else indexFolder(); });
+        actions.addView(mAction);
+        actions.addView(button("✎ Modifica manuale complessiva", 1, this::manualAll));
+        panel.addView(actions);
+
+        LinearLayout overview = row();
+        overview.setPadding(0, dp(14), 0, dp(10));
+        mRing = new Ring();
+        overview.addView(mRing, margins(lp(dp(76), dp(76)), 0, 0, 12, 0));
+        LinearLayout main = column();
+        mPhase = label("", 15, cText, true);
+        main.addView(mPhase);
+        mSummary = label("", 12, cMuted, false);
+        main.addView(mSummary, margins(lp(-2, -2), 0, 4, 0, 8));
+        mBar = new Bar(12);
+        main.addView(mBar, lp(-1, -2));
+        overview.addView(main, lp(0, -2, 1));
+        panel.addView(overview);
+
+        String[] names = {"01 · Analisi", "02 · Verifica", "03 · Salvataggio catalogo", "04 · Errori"};
+        for (int i = 0; i < 4; i++) {
+            LinearLayout s = column();
+            s.setPadding(dp(12), dp(10), dp(12), dp(10));
+            s.addView(label(names[i], 12, cText, true));
+            stepNum[i] = label("—", 22, i == 3 ? cBad : cAccent, true);
+            s.addView(stepNum[i], margins(lp(-2, -2), 0, 4, 0, 4));
+            stepBar[i] = new Bar(9);
+            s.addView(stepBar[i], lp(-1, -2));
+            stepNote[i] = label("In attesa", 12, cMuted, false);
+            s.addView(stepNote[i], margins(lp(-2, -2), 0, 6, 0, 0));
+            stepCard[i] = s;
+            panel.addView(s, margins(lp(-1, -2), 0, 0, 0, 8));
+        }
+
+        LinearLayout grid = column();
+        LinearLayout r1 = row(), r2 = row();
+        statLive = metric(r1, "VELOCITÀ LIVE", true);
+        statAvg = metric(r1, "MEDIA / PICCO", false);
+        statCount = metric(r2, "ELABORATI / TOTALI", true);
+        statEta = metric(r2, "TEMPO RIMANENTE (STIMA)", false);
+        grid.addView(r1);
+        grid.addView(r2, margins(lp(-1, -2), 0, 8, 0, 0));
+        panel.addView(grid, margins(lp(-1, -2), 0, 4, 0, 8));
+
+        LinearLayout chartBox = column();
+        chartBox.setBackground(shape(cInput, cBorder, 12));
+        chartBox.setPadding(dp(10), dp(10), dp(10), dp(10));
+        chartBox.addView(label("ANDAMENTO REALE · brani/s", 11, cMuted, false));
+        mChart = new Chart();
+        chartBox.addView(mChart, margins(lp(-1, dp(96)), 0, 6, 0, 0));
+        panel.addView(chartBox);
+        mCurrent = label("", 12, cMuted, false);
+        panel.addView(mCurrent, margins(lp(-2, -2), 0, 8, 0, 0));
+        panel.addView(label("Verifica: riferimenti già presenti nel catalogo e invariati. Salvataggio: impronte nel catalogo offline, i file originali non vengono modificati.", 11, cMuted, false), margins(lp(-2, -2), 0, 6, 0, 0));
+        c.addView(panel);
+        page(c);
+        refreshMonitor();
+    }
+
+    TextView metric(LinearLayout row, String title, boolean first) {
+        LinearLayout m = column();
+        m.setBackground(shape(cInput, cBorder, 12));
+        m.setPadding(dp(10), dp(9), dp(10), dp(9));
+        m.addView(label(title, 10, cMuted, false));
+        TextView v = label("—", 20, cText, true);
+        v.setSingleLine();
+        m.addView(v);
+        row.addView(m, margins(lp(0, -2, 1), first ? 0 : 4, 0, first ? 4 : 0, 0));
+        return v;
+    }
+
+    void refreshMonitor() {
+        updateStatus();
+        if (mRing == null) return;
+        float total = Math.max(1, monTotal);
+        mRing.set(monTotal == 0 ? 0 : monDone / total);
+        mBar.set(monTotal == 0 ? 0 : monDone / total);
+        mPhase.setText(monitorState);
+        mSummary.setText(monDone + " / " + monTotal + " brani elaborati");
+        mAction.setText(indexing ? (cancelIndex ? "Interruzione…" : "Interrompi") : "Avvia controllo");
+        int[] values = {monDone, monSkipped, monSaved, monErrors};
+        String[] notes = {
+                indexing ? "In corso" : monTotal > 0 && monDone >= monTotal ? "Completata" : monitorState,
+                "Riferimenti invariati saltati",
+                "Nuove impronte nel catalogo",
+                monErrors == 0 ? "Nessun errore" : "File non decodificabili"};
+        for (int i = 0; i < 4; i++) {
+            stepNum[i].setText(i == 0 ? monDone + " / " + monTotal : String.valueOf(values[i]));
+            stepBar[i].set(monTotal == 0 ? 0 : values[i] / total);
+            stepNote[i].setText(notes[i]);
+            boolean active = indexing && i == 0;
+            stepCard[i].setBackground(shape(cCard, active ? cAccent : cBorder, 12));
+        }
+        stepNum[3].setTextColor(monErrors > 0 ? cBad : cGood);
+        long elapsed = monStart == 0 ? 0 : SystemClock.elapsedRealtime() - monStart;
+        float avg = elapsed > 0 ? monDone * 1000f / elapsed : 0;
+        float live = rates.isEmpty() ? 0 : rates.get(rates.size() - 1);
+        statLive.setText(monDone == 0 ? "—" : String.format(Locale.ITALY, "%.2f/s", live));
+        statAvg.setText(monDone == 0 ? "—" : String.format(Locale.ITALY, "%.2f / %.2f", avg, peak));
+        statCount.setText(monDone + " / " + monTotal);
+        statEta.setText(indexing && avg > 0 ? duration((long) ((monTotal - monDone) / avg * 1000)) : "—");
+        mCurrent.setText(monFile.isEmpty() ? "Nessun brano elaborato" : "Ultimo brano: " + monFile);
+        mChart.invalidate();
+    }
+
+    static String duration(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    }
+
+    // ---------- pagina Libreria ----------
+    void buildLibrary() {
+        LinearLayout c = column();
+        c.setPadding(dp(12), dp(14), dp(12), 0);
+        c.addView(heading("Libreria"));
+        LinearLayout info = row();
+        TextView where = label("📁 " + folderName(), 12, cMuted, false);
+        where.setSingleLine();
+        where.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        info.addView(where, lp(0, -2, 1));
+        info.addView(button("Aggiorna", 0, () -> { if (tree != null) { stop(); scan(); } else choose(); }));
+        c.addView(info, margins(lp(-1, -2), 0, 0, 0, 10));
+        if (tracks.isEmpty()) {
+            LinearLayout empty = card();
+            empty.addView(label(scanning ? "Scansione in corso…" : "Nessun brano", 16, cText, true));
+            empty.addView(label("Scegli una cartella con la musica: verranno lette anche le sottocartelle.", 13, cMuted, false), margins(lp(-2, -2), 0, 4, 0, 12));
+            if (!scanning) empty.addView(button("＋ Scegli cartella", 1, this::choose), lp(-2, -2));
+            c.addView(empty);
+            workspace.addView(c, new FrameLayout.LayoutParams(-1, -1));
+            return;
+        }
+        EditText search = new EditText(this);
+        search.setSingleLine();
+        search.setHint("🔍  Cerca brani");
+        search.setTextSize(14);
+        search.setTextColor(cText);
+        search.setHintTextColor(cMuted);
+        search.setBackground(shape(cInput, cBorder, 10));
+        search.setPadding(dp(12), dp(10), dp(12), dp(10));
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        c.addView(search, margins(lp(-1, -2), 0, 0, 0, 6));
+        TextView hint = label("Tocca per ascoltare • pressione lunga per gli strumenti del brano", 11, cMuted, false);
+        c.addView(hint, margins(lp(-2, -2), 2, 0, 0, 4));
+        ArrayList<Integer> shown = new ArrayList<>();
+        ListView list = new ListView(this);
+        list.setDivider(null);
+        list.setSelector(android.R.color.transparent);
+        list.setClipToPadding(false);
+        list.setPadding(0, dp(4), 0, dp(12));
+        libAdapter = new BaseAdapter() {
+            public int getCount() { return shown.size(); }
+            public Object getItem(int p) { return tracks.get(shown.get(p)); }
+            public long getItemId(int p) { return shown.get(p); }
+            public View getView(int p, View v, ViewGroup parent) {
+                if (v == null) v = trackRow();
+                int idx = shown.get(p);
+                Track t = tracks.get(idx);
+                boolean playing = idx == current;
+                LinearLayout r = (LinearLayout) v;
+                TextView icon = (TextView) r.getChildAt(0);
+                LinearLayout texts = (LinearLayout) r.getChildAt(1);
+                TextView name = (TextView) texts.getChildAt(0), meta = (TextView) texts.getChildAt(1);
+                int dot = t.name.lastIndexOf('.');
+                name.setText(dot > 0 ? t.name.substring(0, dot) : t.name);
+                name.setTextColor(playing ? cAccent : cText);
+                String ext = dot > 0 ? t.name.substring(dot + 1).toUpperCase(Locale.ROOT) : "AUDIO";
+                meta.setText(playing ? ext + " • in riproduzione" : ext);
+                icon.setText(playing ? "▶" : "♫");
+                r.setBackground(ripple(shape(playing ? cHover : 0x00000000, 0, 12), cHover));
+                return v;
+            }
+        };
+        list.setAdapter(libAdapter);
+        Runnable fill = () -> {
+            shown.clear();
+            String q = SmartText.key(search.getText().toString());
+            String raw = search.getText().toString();
+            for (int i = 0; i < tracks.size(); i++)
+                if (q.isEmpty() || SmartText.key(tracks.get(i).name).contains(q) || SmartText.similarity(tracks.get(i).name, raw) > .75)
+                    shown.add(i);
+            libAdapter.notifyDataSetChanged();
+        };
+        fill.run();
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int d) {}
+            public void onTextChanged(CharSequence s, int a, int b, int d) { fill.run(); }
+            public void afterTextChanged(Editable e) {}
+        });
+        list.setOnItemClickListener((a, v, p, id) -> start(shown.get(p)));
+        list.setOnItemLongClickListener((a, v, p, id) -> { tools(tracks.get(shown.get(p))); return true; });
+        c.addView(list, lp(-1, 0, 1));
+        workspace.addView(c, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    View trackRow() {
+        LinearLayout r = row();
+        r.setPadding(dp(8), dp(8), dp(8), dp(8));
+        TextView icon = label("♫", 16, cAccent, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(shape(cAccentSoft, 0, 10));
+        r.addView(icon, margins(lp(dp(40), dp(40)), 0, 0, 12, 0));
+        LinearLayout texts = column();
+        TextView name = label("", 14, cText, false);
+        name.setSingleLine();
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        texts.addView(name);
+        texts.addView(label("", 11, cMuted, false));
+        r.addView(texts, lp(0, -2, 1));
+        r.setLayoutParams(new ListView.LayoutParams(-1, -2));
+        return r;
+    }
+
+    // ---------- pagine Archivi e Strumenti ----------
+    void buildArchives() {
+        LinearLayout c = column();
+        c.addView(heading("Librerie offline"));
+        LinearLayout stat = card();
+        stat.addView(kicker("CATALOGO INTELLIGENTE"));
+        TextView count = label("Conteggio riferimenti…", 17, cText, true);
+        stat.addView(count, margins(lp(-2, -2), 0, 4, 0, 4));
+        stat.addView(label("Impronte AudioPrint sperimentali dei primi 59 secondi e dizionario delle correzioni. Tutto resta sul telefono.", 12, cMuted, false));
+        c.addView(stat, margins(lp(-1, -2), 0, 0, 0, 12));
+        new Thread(() -> {
+            String text;
+            try (Catalog cat = new Catalog(this)) { cat.migrate(this); text = cat.count() + " riferimenti nel catalogo"; }
+            catch (Exception e) { text = "Catalogo non leggibile"; }
+            String t = text;
+            runOnUiThread(() -> count.setText(t));
+        }).start();
+        tiles(c, new String[][]{
+                {"🔎", "Riconosci brano", "Cerca nel catalogo per testo e audio"},
+                {"✨", "Indicizza cartella", "Aggiunge i brani della cartella corrente"},
+                {"🎙", "Ascolta dal microfono", "Fino a 12 secondi, confronto offline"},
+                {"≋", "Duplicati acustici", "Brani con impronta simile (soglia 90%)"},
+                {"📖", "Dizionario", "Insegna una correzione permanente"},
+                {"⤓", "Esporta catalogo", "Salva impronte e dizionario in JSON"},
+                {"⤒", "Importa catalogo", "Unisce un catalogo JSON esportato"}},
+                new Runnable[]{this::smartMenu, this::indexFolder, this::microphone, this::duplicates, this::teach, () -> catalogFile(true), () -> catalogFile(false)});
+        page(c);
+    }
+
+    void buildTools() {
+        LinearLayout c = column();
+        c.addView(heading("Strumenti Audio & ID3"));
+        c.addView(label("Le modifiche ai tag creano sempre una copia: l'originale non viene toccato.", 12, cMuted, false), margins(lp(-2, -2), 0, -4, 0, 12));
+        tiles(c, new String[][]{
+                {"🎚", "Equalizzatore e audio", "Bassi, medi, alti, guadagno, ReplayGain"},
+                {"✎", "Metadati MP3", "Titolo, artista, album, anno"},
+                {"🖼", "Copertina MP3", "Inserisce un'immagine JPEG o PNG"},
+                {"⧉", "Rinomina copia", "Salva il brano con un altro nome"},
+                {"📈", "Analizza volume", "Livello RMS e attenuazione per brano"},
+                {"ℹ", "Leggi metadati", "Titolo, artista, durata, bitrate"},
+                {"⇄", "Rinomina gruppo", "Artista - Titolo dai tag, con anteprima"},
+                {"↶", "Annulla rinomina", "Ripristina i nomi dell'ultimo gruppo"},
+                {"☰", "Modifica complessiva", "Filtra e apri l'editor di ogni MP3"},
+                {"🧹", "Pulisci cache", "Libera la cache, il catalogo resta"}},
+                new Runnable[]{
+                        this::audioSettings,
+                        () -> pickTrack("Metadati di", true, this::metadata),
+                        () -> pickTrack("Copertina per", true, this::askCover),
+                        () -> pickTrack("Copia di", false, this::askCopyName),
+                        () -> pickTrack("Volume di", false, this::analyzeVolume),
+                        () -> pickTrack("Metadati di", false, this::readTags),
+                        this::batchRename, this::undoRename, this::manualAll, this::clearCache});
+        page(c);
+    }
+
+    void tiles(LinearLayout parent, String[][] items, Runnable[] actions) {
+        LinearLayout r = null;
+        for (int i = 0; i < items.length; i++) {
+            if (i % 2 == 0) { r = row(); r.setGravity(Gravity.TOP); parent.addView(r, margins(lp(-1, -2), 0, 0, 0, 8)); }
+            LinearLayout t = column();
+            t.setPadding(dp(12), dp(12), dp(12), dp(12));
+            t.setBackground(ripple(shape(cCard, cBorder, 14), cHover));
+            t.setMinimumHeight(dp(112));
+            TextView icon = label(items[i][0], 22, cAccent, false);
+            t.addView(icon);
+            t.addView(label(items[i][1], 14, cText, true), margins(lp(-2, -2), 0, 6, 0, 2));
+            t.addView(label(items[i][2], 12, cMuted, false));
+            Runnable a = actions[i];
+            t.setOnClickListener(v -> a.run());
+            r.addView(t, margins(lp(0, -1, 1), i % 2 == 0 ? 0 : 4, 0, i % 2 == 0 ? 4 : 0, 0));
+        }
+        if (items.length % 2 == 1 && r != null) r.addView(new View(this), margins(lp(0, 1, 1), 4, 0, 0, 0));
+    }
+
+    // ---------- pagina Lettore ----------
+    void buildPlayer() {
+        LinearLayout c = column();
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView disc = label("♫", 80, Color.WHITE, false);
+        disc.setGravity(Gravity.CENTER);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xff29b9ad, 0xff087f83});
+        bg.setShape(GradientDrawable.OVAL);
+        disc.setBackground(bg);
+        disc.setElevation(dp(6));
+        c.addView(disc, margins(lp(dp(200), dp(200)), 0, 24, 0, 20));
+        trackName = label(currentLabel("Nessun brano"), 20, cText, true);
+        trackName.setGravity(Gravity.CENTER);
+        c.addView(trackName, lp(-1, -2));
+        TextView where = label(folderName(), 12, cMuted, false);
+        where.setGravity(Gravity.CENTER);
+        c.addView(where, margins(lp(-1, -2), 0, 4, 0, 18));
+        Flow actions = new Flow(this, dp(8));
+        actions.addView(button("🎚 Equalizzatore", 0, this::audioSettings));
+        actions.addView(button("🗄 Libreria", 0, () -> show("libreria")));
+        if (current >= 0) actions.addView(button("⋯ Strumenti brano", 0, () -> tools(tracks.get(current))));
+        c.addView(actions, lp(-2, -2));
+        page(c);
+    }
+
+    // ---------- lettore ----------
+    void sync() {
+        if (player == null) return;
+        MediaItem item = player.getCurrentMediaItem();
+        current = -1;
+        if (item != null)
+            for (int j = 0; j < tracks.size(); j++)
+                if (tracks.get(j).uri.toString().equals(item.mediaId)) { current = j; break; }
+        String label = item != null && item.mediaMetadata.title != null ? item.mediaMetadata.title.toString() : (current >= 0 ? tracks.get(current).name : null);
+        if (now != null) now.setText(label != null ? label : "Seleziona un brano");
+        if (trackName != null) trackName.setText(label != null ? label : "Nessun brano");
+        if (tabSub != null) tabSub.setText(label != null ? label : "Nessun brano");
+        if (libAdapter != null) libAdapter.notifyDataSetChanged();
+    }
+
+    void updatePlayButton() { if (playBtn != null) playBtn.setText(player != null && player.isPlaying() ? "Ⅱ" : "▶"); }
+
+    void stop() { if (player != null) { player.stop(); player.clearMediaItems(); } current = -1; }
+
+    void start(int i) {
+        if (i < 0 || i >= tracks.size() || player == null) return;
+        ArrayList<MediaItem> list = new ArrayList<>();
+        for (Track t : tracks)
+            list.add(new MediaItem.Builder().setUri(t.uri).setMediaId(t.uri.toString())
+                    .setMediaMetadata(new MediaMetadata.Builder().setTitle(t.name).build()).build());
+        current = i;
+        player.setMediaItems(list, i, 0);
+        player.prepare();
+        player.play();
+        sync();
+    }
+
+    void step(int d) {
+        if (player != null && player.getMediaItemCount() > 0) { if (d > 0) player.seekToNextMediaItem(); else player.seekToPreviousMediaItem(); }
+        else if (!tracks.isEmpty()) start(0);
+    }
+
+    void toggle() {
+        if (player == null) return;
+        if (player.getMediaItemCount() == 0) { start(0); return; }
+        if (player.isPlaying()) player.pause(); else player.play();
+    }
+
+    final Runnable tick = new Runnable() {
+        public void run() {
+            if (player != null && seek != null) {
+                long d = player.getDuration(), p = player.getCurrentPosition();
+                if (d > 0) { seek.setProgress((int) (1000L * p / d)); timeText.setText(duration(p) + " / " + duration(d)); }
+                else timeText.setText(duration(Math.max(0, p)) + " / 0:00");
+            }
+            h.postDelayed(this, 500);
+        }
+    };
+
+    // ---------- cartelle ----------
+    void choose() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        if (tree != null) i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, tree);
+        startActivityForResult(i, 10);
+    }
+
+    void fileMenu() {
+        new AlertDialog.Builder(this).setTitle("File").setItems(new String[]{"Scegli cartella", "Cartelle preferite", "Aggiorna libreria", "Esporta catalogo", "Importa catalogo"}, (d, i) -> {
+            if (i == 0) choose();
+            else if (i == 1) favorites();
+            else if (i == 2) { if (tree != null) { stop(); scan(); } else choose(); }
+            else catalogFile(i == 3);
+        }).show();
+    }
+
+    void toggleTheme() {
+        if (indexing || recording || renaming) { message("Attendi la fine delle operazioni"); return; }
+        getSharedPreferences("audio", 0).edit().putBoolean("dark", !dark()).apply();
+        recreate();
+    }
+
+    @Override protected void onActivityResult(int r, int c, Intent d) {
+        super.onActivityResult(r, c, d);
+        if (c != RESULT_OK || d == null || d.getData() == null) return;
+        if (r == 51 || r == 52) { transferCatalog(d.getData(), r == 51); return; }
+        if (r == 21) { saveCopy(d.getData()); return; }
+        if (r == 22) { pickCover(d.getData()); return; }
+        if (r == 10) {
+            Uri next = d.getData();
+            try { getContentResolver().takePersistableUriPermission(next, d.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION)); }
+            catch (Exception e) { message("Accesso non permanente"); }
+            tree = next;
+            remember(next);
+            getPreferences(0).edit().putString("tree", tree.toString()).apply();
+            stop();
+            page = "libreria";
+            scan();
+        }
+    }
+
+    void scan() {
+        int token = ++generation;
+        Uri source = tree;
+        tracks.clear();
+        scanning = true;
+        render();
+        new Thread(() -> {
+            ArrayList<Track> result = new ArrayList<>();
+            String error = null;
+            try { walk(source, DocumentsContract.getTreeDocumentId(source), result, new HashSet<>(), token); }
+            catch (Exception e) { error = e.getMessage(); }
+            final String err = error;
+            runOnUiThread(() -> {
+                if (token != generation || isFinishing()) return;
+                scanning = false;
+                tracks = result;
+                tracks.sort(Comparator.comparing(t -> t.name.toLowerCase(Locale.ROOT)));
+                sync();
+                render();
+                if (err != null) message("Accesso non riuscito: cambia cartella");
+            });
+        }).start();
+    }
+
+    void walk(Uri base, String id, ArrayList<Track> out, Set<String> seen, int token) {
+        if (token != generation || !seen.add(id)) return;
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(base, id);
+        try (Cursor c = getContentResolver().query(children, new String[]{"document_id", "_display_name", "mime_type"}, null, null, null)) {
+            if (c == null) return;
+            while (token == generation && c.moveToNext()) {
+                String k = c.getString(0), n = c.getString(1), m = c.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(m)) walk(base, k, out, seen, token);
+                else if ((m != null && m.startsWith("audio/")) || (n != null && n.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|flac|wav|ogg|opus|m4a|aac|wma)$")))
+                    out.add(new Track(DocumentsContract.buildDocumentUriUsingTree(base, k), n));
+            }
+        }
+    }
+
+    void remember(Uri u) {
+        Set<String> set = new HashSet<>(getPreferences(0).getStringSet("favorites", Collections.emptySet()));
+        set.add(u.toString());
+        getPreferences(0).edit().putStringSet("favorites", set).apply();
+    }
+
+    void favorites() {
+        ArrayList<String> items = new ArrayList<>(getPreferences(0).getStringSet("favorites", Collections.emptySet()));
+        Collections.sort(items);
+        String[] labels = new String[items.size()];
+        for (int i = 0; i < labels.length; i++)
+            labels[i] = DocumentsContract.getTreeDocumentId(Uri.parse(items.get(i))).replaceFirst("^primary:", "Memoria interna/");
+        new AlertDialog.Builder(this).setTitle("Cartelle preferite").setItems(labels, (d, i) -> {
+            stop();
+            tree = Uri.parse(items.get(i));
+            getPreferences(0).edit().putString("tree", tree.toString()).apply();
+            page = "libreria";
+            scan();
+        }).setPositiveButton("Aggiungi cartella", (d, w) -> choose()).setNegativeButton("Chiudi", null).show();
+    }
+
+    // ---------- audio ----------
+    void audioSettings() {
+        SharedPreferences p = getSharedPreferences("audio", 0);
+        LinearLayout l = column();
+        l.setPadding(dp(20), dp(8), dp(20), dp(8));
+        Switch enabled = new Switch(this);
+        enabled.setText("Equalizzatore");
+        enabled.setChecked(p.getBoolean("eq", false));
+        l.addView(enabled);
+        String[] keys = {"bass", "mid", "treble", "gain"};
+        String[] labels = {"Bassi", "Medi", "Alti", "Guadagno manuale (non ReplayGain)"};
+        SeekBar[] sliders = new SeekBar[4];
+        for (int i = 0; i < 4; i++) {
+            final int k = i;
+            TextView label = label(labels[i], 14, cText, false);
+            label.setPadding(0, dp(10), 0, 0);
+            l.addView(label);
+            SeekBar b = new SeekBar(this);
+            b.setMax(i == 3 ? 6 : 24);
+            int offset = i == 3 ? 0 : 12;
+            b.setProgress(p.getInt(keys[i], 0) + offset);
+            label.setText(labels[i] + ": " + (b.getProgress() - offset) + " dB");
+            b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onStartTrackingTouch(SeekBar s) {}
+                public void onStopTrackingTouch(SeekBar s) {}
+                public void onProgressChanged(SeekBar s, int v, boolean user) { label.setText(labels[k] + ": " + (v - (k == 3 ? 0 : 12)) + " dB"); }
+            });
+            sliders[i] = b;
+            l.addView(b);
+        }
+        Spinner presets = new Spinner(this);
+        presets.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Personalizzato", "Neutro", "Rock", "Voce", "Jazz"}));
+        l.addView(presets);
+        presets.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            public void onNothingSelected(AdapterView<?> a) {}
+            public void onItemSelected(AdapterView<?> a, View v, int pos, long id) {
+                int[][] values = {{0, 0, 0}, {0, 0, 0}, {5, -2, 4}, {-3, 5, 1}, {3, 1, 3}};
+                if (pos > 0) { for (int j = 0; j < 3; j++) sliders[j].setProgress(12 + values[pos][j]); enabled.setChecked(true); }
+            }
+        });
+        Switch rg = new Switch(this);
+        rg.setText("ReplayGain (attenuazione da tag)");
+        rg.setChecked(p.getBoolean("replaygain", false));
+        l.addView(rg);
+        Switch theme = new Switch(this);
+        theme.setText("Tema scuro");
+        theme.setChecked(dark());
+        l.addView(theme);
+        ScrollView s = new ScrollView(this);
+        s.addView(l);
+        new AlertDialog.Builder(this).setTitle("Audio e aspetto").setView(s).setMessage("Gli effetti dipendono dal dispositivo; il guadagno può causare distorsione.")
+                .setPositiveButton("Salva", (d, w) -> {
+                    boolean changed = theme.isChecked() != dark();
+                    SharedPreferences.Editor e = p.edit().putBoolean("eq", enabled.isChecked()).putBoolean("dark", theme.isChecked()).putBoolean("replaygain", rg.isChecked());
+                    for (int i = 0; i < 4; i++) e.putInt(keys[i], sliders[i].getProgress() - (i == 3 ? 0 : 12));
+                    e.apply();
+                    if (changed) {
+                        if (indexing || recording || renaming) message("Il tema cambierà al prossimo avvio");
+                        else recreate();
+                    }
+                })
+                .setNeutralButton("Azzera", (d, w) -> p.edit().putBoolean("eq", false).putBoolean("replaygain", false).putInt("bass", 0).putInt("mid", 0).putInt("treble", 0).putInt("gain", 0).apply())
+                .setNegativeButton("Annulla", null).show();
+    }
+
+    // ---------- strumenti brano ----------
+    Track pending;
+    Map<String, String> changes;
+    byte[] cover;
+    String coverMime;
+
+    void pickTrack(String title, boolean mp3Only, TrackAction action) {
+        ArrayList<Track> list = new ArrayList<>();
+        for (Track t : tracks) if (!mp3Only || t.name.toLowerCase(Locale.ROOT).endsWith(".mp3")) list.add(t);
+        if (list.isEmpty()) { message(tracks.isEmpty() ? "Scegli prima una cartella" : "Nessun MP3 nella cartella"); return; }
+        String[] names = new String[list.size()];
+        for (int i = 0; i < names.length; i++) names[i] = list.get(i).name;
+        new AlertDialog.Builder(this).setTitle(title + "…").setItems(names, (d, i) -> action.run(list.get(i))).setNegativeButton("Chiudi", null).show();
+    }
+
+    void tools(Track t) {
+        new AlertDialog.Builder(this).setTitle(t.name)
+                .setItems(new String[]{"Rinomina copia", "Modifica metadati MP3", "Inserisci copertina MP3", "Analizza volume (RMS)", "Leggi metadati audio"}, (d, i) -> {
+                    if (i == 3) { analyzeVolume(t); return; }
+                    if (i == 4) { readTags(t); return; }
+                    if (i == 0) { askCopyName(t); return; }
+                    if (!t.name.toLowerCase(Locale.ROOT).endsWith(".mp3")) { message("Modifica tag disponibile solo per MP3"); return; }
+                    if (i == 1) metadata(t); else askCover(t);
+                }).setNegativeButton("Chiudi", null).show();
+    }
+
+    void askCopyName(Track t) {
+        pending = t; changes = null; cover = null;
+        EditText e = new EditText(this);
+        e.setText(t.name);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(e);
+        new AlertDialog.Builder(this).setTitle("Nome della copia").setView(box)
+                .setPositiveButton("Salva copia", (x, y) -> destination(e.getText().toString())).setNegativeButton("Annulla", null).show();
+    }
+
+    void askCover(Track t) {
+        pending = t; changes = null; cover = null;
+        Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        in.setType("image/*");
+        in.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(in, 22);
+    }
+
+    void readTags(Track t) {
+        new Thread(() -> {
+            String result;
+            MediaMetadataRetriever r = new MediaMetadataRetriever();
+            try {
+                r.setDataSource(this, t.uri);
+                int[] keys = {MediaMetadataRetriever.METADATA_KEY_TITLE, MediaMetadataRetriever.METADATA_KEY_ARTIST, MediaMetadataRetriever.METADATA_KEY_ALBUM, MediaMetadataRetriever.METADATA_KEY_DURATION, MediaMetadataRetriever.METADATA_KEY_BITRATE};
+                String[] labels = {"Titolo", "Artista", "Album", "Durata (ms)", "Bitrate"};
+                StringBuilder b = new StringBuilder();
+                for (int i = 0; i < keys.length; i++) {
+                    String v = r.extractMetadata(keys[i]);
+                    b.append(labels[i]).append(": ").append(v == null ? "—" : v).append("\n");
+                }
+                result = b.toString();
+            } catch (Exception e) {
+                result = e.toString();
+            } finally {
+                try { r.release(); } catch (Exception ignored) {}
+            }
+            String report = result;
+            runOnUiThread(() -> new AlertDialog.Builder(this).setTitle(t.name).setMessage(report).setPositiveButton("Chiudi", null).show());
+        }).start();
+    }
+
+    void analyzeVolume(Track t) {
+        message("Analisi del volume in corso…");
+        new Thread(() -> {
+            try {
+                double db = VolumeScan.read(this, t.uri);
+                float factor = (float) Math.pow(10, Math.max(-30, Math.min(0, -18 - db)) / 20);
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Analisi RMS (non LUFS)")
+                        .setMessage(String.format(Locale.ITALY, "Livello %.1f dBFS. Attenuazione proposta %.1f dB. Applicata solo a questo file.", db, 20 * Math.log10(factor)))
+                        .setPositiveButton("Salva attenuazione", (d, w) -> getSharedPreferences("audio", 0).edit().putFloat("rms:" + t.uri, factor).apply())
+                        .setNegativeButton("Chiudi", null).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> message(e.toString()));
+            }
+        }).start();
+    }
+
+    String[] readMeta(Track t) {
+        String[] values = new String[4];
+        Arrays.fill(values, "");
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(this, t.uri);
+            int[] k = {MediaMetadataRetriever.METADATA_KEY_TITLE, MediaMetadataRetriever.METADATA_KEY_ARTIST, MediaMetadataRetriever.METADATA_KEY_ALBUM, MediaMetadataRetriever.METADATA_KEY_YEAR};
+            for (int i = 0; i < 4; i++) { String v = r.extractMetadata(k[i]); if (v != null) values[i] = v; }
+        } catch (Exception ignored) {
+        } finally {
+            try { r.release(); } catch (Exception ignored) {}
+        }
+        return values;
+    }
+
+    void metadata(Track t) {
+        String[] labels = {"Titolo", "Artista", "Album", "Anno"}, ids = {"TIT2", "TPE1", "TALB", "TYER"};
+        String[] values = readMeta(t);
+        LinearLayout l = column();
+        l.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText[] fields = new EditText[4];
+        for (int i = 0; i < 4; i++) {
+            TextView cap = label(labels[i], 12, cMuted, false);
+            l.addView(cap);
+            fields[i] = new EditText(this);
+            fields[i].setHint(labels[i]);
+            fields[i].setText(values[i]);
+            l.addView(fields[i]);
+        }
+        new AlertDialog.Builder(this).setTitle("Metadati MP3").setView(l).setPositiveButton("Salva copia", (d, w) -> {
+            pending = t; cover = null;
+            changes = new HashMap<>();
+            for (int i = 0; i < 4; i++) changes.put(ids[i], fields[i].getText().toString());
+            destination(t.name);
+        }).setNegativeButton("Annulla", null).show();
+    }
+
+    void destination(String name) {
+        if (name.trim().isEmpty() || name.contains("/") || name.contains("\\")) { message("Nome non valido"); return; }
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        String type = null;
+        try { if (pending != null) type = getContentResolver().getType(pending.uri); } catch (Exception ignored) {}
+        i.setType(type != null ? type : "application/octet-stream");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(i, 21);
+    }
+
+    void pickCover(Uri u) {
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            cover = readLimit(in, 8 * 1024 * 1024);
+            coverMime = getContentResolver().getType(u);
+            if (!"image/jpeg".equals(coverMime) && !"image/png".equals(coverMime)) throw new Exception("Usa JPEG o PNG");
+            destination(pending.name);
+        } catch (Exception e) {
+            message(e.getMessage());
+        }
+    }
+
+    static byte[] readLimit(InputStream in, int max) throws Exception {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) != -1) {
+            if (b.size() + n > max) throw new Exception("File troppo grande");
+            b.write(buf, 0, n);
+        }
+        return b.toByteArray();
+    }
+
+    void saveCopy(Uri dest) {
+        Track t = pending;
+        Map<String, String> m = changes;
+        byte[] image = cover;
+        String mime = coverMime;
+        if (t == null) return;
+        new Thread(() -> {
+            try (InputStream in = getContentResolver().openInputStream(t.uri); OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+                if (in == null || out == null) throw new Exception("Accesso negato");
+                if (m != null || image != null) Id3.update(in, out, m, image, mime); else Id3.copy(in, out);
+                runOnUiThread(() -> message("Copia salvata"));
+            } catch (Exception e) {
+                runOnUiThread(() -> message("Errore: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    void clearCache() {
+        if (indexing || renaming || recording) { message("Attendi la fine delle operazioni"); return; }
+        long freed = 0;
+        File[] files = getCacheDir().listFiles();
+        if (files != null) for (File f : files) if (f.isFile()) { long n = f.length(); if (f.delete()) freed += n; }
+        message("Cache liberata: " + freed + " byte. Catalogo conservato.");
+    }
+
+    // ---------- rinomina ----------
+    boolean renaming = false;
+
+    void batchRename() {
+        if (renaming) return;
+        if (tracks.isEmpty()) { message("Scegli prima una cartella"); return; }
+        ArrayList<Track> list = new ArrayList<>(tracks);
+        message("Lettura dei tag in corso…");
+        new Thread(() -> {
+            ArrayList<Track> selected = new ArrayList<>();
+            ArrayList<String> names = new ArrayList<>();
+            try (Catalog c = new Catalog(this)) {
+                for (Track t : list) {
+                    String[] m = readMeta(t);
+                    if (m[0].isEmpty() || m[1].isEmpty() || t.name.lastIndexOf('.') < 0) continue;
+                    String n = (c.normalize(m[1]) + " - " + c.normalize(m[0])).replaceAll("[/:*?<>|\\\\\"]", "_") + t.name.substring(t.name.lastIndexOf('.'));
+                    if (!n.equals(t.name)) { selected.add(t); names.add(n); }
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> message(e.toString()));
+                return;
+            }
+            runOnUiThread(() -> {
+                if (selected.isEmpty()) { message("Nessuna modifica proposta"); return; }
+                String[] preview = new String[names.size()];
+                boolean[] checked = new boolean[names.size()];
+                Arrays.fill(checked, true);
+                for (int i = 0; i < preview.length; i++) preview[i] = selected.get(i).name + " → " + names.get(i);
+                new AlertDialog.Builder(this).setTitle("Anteprima rinomina").setMultiChoiceItems(preview, checked, (d, i, v) -> checked[i] = v)
+                        .setPositiveButton("Applica", (d, w) -> applyRename(selected, names, checked)).setNegativeButton("Annulla", null).show();
+            });
+        }).start();
+    }
+
+    void applyRename(ArrayList<Track> list, ArrayList<String> names, boolean[] checked) {
+        if (renaming) return;
+        renaming = true;
+        stop();
+        new Thread(() -> {
+            org.json.JSONArray log = new org.json.JSONArray();
+            int fail = 0;
+            for (int i = 0; i < list.size(); i++) {
+                if (!checked[i]) continue;
+                Track t = list.get(i);
+                try {
+                    Uri u = DocumentsContract.renameDocument(getContentResolver(), t.uri, names.get(i));
+                    if (u == null) throw new Exception();
+                    org.json.JSONObject o = new org.json.JSONObject();
+                    o.put("uri", u.toString());
+                    o.put("old", t.name);
+                    log.put(o);
+                    getPreferences(0).edit().putString("undo", log.toString()).commit();
+                } catch (Exception e) {
+                    fail++;
+                }
+            }
+            int f = fail;
+            runOnUiThread(() -> { renaming = false; message(log.length() + " rinominati, " + f + " errori"); scan(); });
+        }).start();
+    }
+
+    void undoRename() {
+        if (renaming) return;
+        new AlertDialog.Builder(this).setTitle("Ripristina nomi originali?").setPositiveButton("Ripristina", (d, w) -> {
+            renaming = true;
+            stop();
+            new Thread(() -> {
+                org.json.JSONArray remaining = new org.json.JSONArray();
+                try {
+                    org.json.JSONArray a = new org.json.JSONArray(getPreferences(0).getString("undo", "[]"));
+                    for (int i = a.length() - 1; i >= 0; i--) {
+                        org.json.JSONObject o = a.getJSONObject(i);
+                        try {
+                            if (DocumentsContract.renameDocument(getContentResolver(), Uri.parse(o.getString("uri")), o.getString("old")) == null) throw new Exception();
+                        } catch (Exception e) {
+                            remaining.put(o);
+                        }
+                    }
+                    getPreferences(0).edit().putString("undo", remaining.toString()).commit();
+                } catch (Exception e) {
+                    runOnUiThread(() -> message(e.toString()));
+                }
+                runOnUiThread(() -> { renaming = false; message("Ripristino: " + remaining.length() + " non riusciti"); if (tree != null) scan(); });
+            }).start();
+        }).setNegativeButton("Annulla", null).show();
+    }
+
+    void manualAll() {
+        if (tracks.isEmpty()) { message("Scegli prima una cartella"); return; }
+        ArrayList<Track> list = new ArrayList<>(tracks);
+        LinearLayout l = column();
+        l.setPadding(dp(16), dp(8), dp(16), 0);
+        EditText filter = new EditText(this);
+        filter.setHint("Filtra brani");
+        l.addView(filter);
+        ListView lv = new ListView(this);
+        l.addView(lv, lp(-1, dp(340)));
+        ArrayList<Track> shown = new ArrayList<>();
+        ArrayAdapter<String> a = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        lv.setAdapter(a);
+        Runnable fill = () -> {
+            shown.clear();
+            a.clear();
+            String q = SmartText.key(filter.getText().toString());
+            for (Track t : list) if (SmartText.key(t.name).contains(q)) { shown.add(t); a.add(t.name); }
+        };
+        fill.run();
+        filter.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
+            public void onTextChanged(CharSequence s, int x, int y, int z) { fill.run(); }
+            public void afterTextChanged(Editable e) {}
+        });
+        lv.setOnItemClickListener((v, row, pos, id) -> {
+            Track t = shown.get(pos);
+            if (t.name.toLowerCase(Locale.ROOT).endsWith(".mp3")) metadata(t); else message("Modifica tag disponibile solo per MP3");
+        });
+        new AlertDialog.Builder(this).setTitle("Modifica manuale complessiva").setView(l).setPositiveButton("Chiudi", null).show();
+    }
+
+    // ---------- catalogo ----------
+    void duplicates() {
+        message("Ricerca duplicati in corso…");
+        new Thread(() -> {
+            try (Catalog c = new Catalog(this)) {
+                String report = c.duplicates();
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Possibili duplicati acustici").setMessage(report).setPositiveButton("Chiudi", null).show());
+            } catch (Exception e) {
+                runOnUiThread(() -> message(e.toString()));
+            }
+        }).start();
+    }
+
+    void catalogFile(boolean export) {
+        Intent i = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        i.setType("application/json");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        if (export) i.putExtra(Intent.EXTRA_TITLE, "MusicStudio_catalogo.json");
+        startActivityForResult(i, export ? 51 : 52);
+    }
+
+    void transferCatalog(Uri u, boolean export) {
+        new Thread(() -> {
+            try (Catalog c = new Catalog(this)) {
+                if (export) {
+                    try (OutputStream o = getContentResolver().openOutputStream(u, "wt")) { o.write(c.exportJson().getBytes(StandardCharsets.UTF_8)); }
+                } else {
+                    try (InputStream in = getContentResolver().openInputStream(u)) { c.importJson(new String(readLimit(in, 64 * 1024 * 1024), StandardCharsets.UTF_8)); }
+                }
+                runOnUiThread(() -> { message(export ? "Catalogo esportato" : "Catalogo importato"); if (page.equals("archivi")) render(); });
+            } catch (Exception e) {
+                runOnUiThread(() -> message(e.toString()));
+            }
+        }).start();
+    }
+
+    void smartMenu() {
+        pickTrack("Brano da riconoscere", false, t -> smartTrack(t, new ArrayList<>(tracks)));
+    }
+
+    void smartTrack(Track t, ArrayList<Track> list) {
+        new AlertDialog.Builder(this).setTitle(t.name)
+                .setItems(new String[]{"Indicizza come riferimento offline", "Cerca nel catalogo offline (testo e audio)", "Confronta audio con un altro brano"}, (d, i) -> {
+                    if (i == 2) {
+                        String[] names = new String[list.size()];
+                        for (int j = 0; j < names.length; j++) names[j] = list.get(j).name;
+                        new AlertDialog.Builder(this).setTitle("Confronta con…").setItems(names, (x, j) -> {
+                            message("Confronto in corso…");
+                            new Thread(() -> {
+                                try {
+                                    double score = AudioPrint.compare(AudioPrint.read(this, t.uri), AudioPrint.read(this, list.get(j).uri));
+                                    runOnUiThread(() -> message("Somiglianza acustica sperimentale: " + Math.round(score * 100) + "%"));
+                                } catch (Exception e) {
+                                    runOnUiThread(() -> message(e.toString()));
+                                }
+                            }).start();
+                        }).show();
+                    } else smartCatalog(t, i == 0);
+                }).show();
+    }
+
+    String referenceLabel(Track t) {
+        String[] m = readMeta(t);
+        return m[0].isEmpty() ? t.name : (m[1].isEmpty() ? m[0] : m[1] + " - " + m[0]);
+    }
+
+    void teach() {
+        LinearLayout l = column();
+        l.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText a = new EditText(this), b = new EditText(this);
+        a.setHint("Testo errato");
+        b.setHint("Testo corretto");
+        l.addView(a);
+        l.addView(b);
+        new AlertDialog.Builder(this).setTitle("Correzione permanente").setView(l).setPositiveButton("Salva", (d, w) -> {
+            String x = a.getText().toString(), y = b.getText().toString();
+            if (SmartText.key(x).isEmpty() || y.trim().isEmpty()) return;
+            new Thread(() -> {
+                try (Catalog c = new Catalog(this)) { c.learn(x, y); runOnUiThread(() -> message("Correzione salvata")); }
+                catch (Exception e) { runOnUiThread(() -> message(e.toString())); }
+            }).start();
+        }).setNegativeButton("Annulla", null).show();
+    }
+
+    // ---------- indicizzazione con monitor ----------
+    boolean indexing = false;
+    volatile boolean cancelIndex = false;
+    int monDone, monTotal, monSaved, monSkipped, monErrors;
+    long monStart;
+    float peak;
+    String monitorState = "In attesa", monFile = "";
+    final ArrayList<Float> rates = new ArrayList<>();
+    final ArrayDeque<Long> stamps = new ArrayDeque<>();
+
+    void indexFolder() {
+        if (indexing) { show("players"); return; }
+        if (tracks.isEmpty()) { message("Scegli prima una cartella"); return; }
+        ArrayList<Track> list = new ArrayList<>(tracks);
+        new AlertDialog.Builder(this).setTitle("Indicizza " + list.size() + " brani")
+                .setMessage("Usa come riferimenti i nomi e i tag attuali: verifica prima che siano corretti. Nessun file verrà modificato.")
+                .setPositiveButton("Avvia", (d, w) -> {
+                    indexing = true;
+                    cancelIndex = false;
+                    beginMonitor(list.size());
+                    show("players");
+                    new Thread(() -> {
+                        int ok = 0, skip = 0, fail = 0, done = 0;
+                        String error = "";
+                        try (Catalog c = new Catalog(this)) {
+                            c.migrate(this);
+                            for (Track t : list) {
+                                if (cancelIndex) break;
+                                try {
+                                    String stamp = fileStamp(t.uri);
+                                    if (c.fresh(t.uri.toString(), stamp)) skip++;
+                                    else { c.put(t.uri.toString(), referenceLabel(t), AudioPrint.read(this, t.uri)); c.stamp(t.uri.toString(), stamp); ok++; }
+                                } catch (Exception e) {
+                                    fail++;
+                                }
+                                int n = ++done;
+                                final int a = ok, b = skip, f = fail;
+                                runOnUiThread(() -> updateMonitor(n, list.size(), a, b, f, t.name));
+                            }
+                        } catch (Exception e) {
+                            error = e.toString();
+                        }
+                        String report = ok + " nuovi, " + skip + " già presenti, " + fail + " errori. " + error;
+                        runOnUiThread(() -> {
+                            indexing = false;
+                            monitorState = cancelIndex ? "Interrotto" : "Terminato";
+                            if (!isFinishing()) { refreshMonitor(); message(report); }
+                        });
+                    }).start();
+                }).setNegativeButton("Annulla", null).show();
+    }
+
+    void smartCatalog(Track t, boolean save) {
+        message("Analisi offline in corso…");
+        new Thread(() -> {
+            try (Catalog c = new Catalog(this)) {
+                c.migrate(this);
+                String label = referenceLabel(t);
+                int[] fp = AudioPrint.read(this, t.uri);
+                if (save) {
+                    c.put(t.uri.toString(), label, fp);
+                    runOnUiThread(() -> message("Riferimento salvato"));
+                } else {
+                    List<String> results = c.search(t.uri.toString(), label, fp);
+                    String report = results.isEmpty() ? "Nessun altro riferimento disponibile" : String.join("\n\n", results);
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Riscontri da verificare").setMessage(report).setPositiveButton("Chiudi", null).show());
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> message("Analisi non riuscita: " + e.getMessage()));
+            }
+        }).start();
+    }
+
+    String fileStamp(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{"_size", "last_modified", "_display_name"}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0) && !c.isNull(1) && c.getLong(1) > 0)
+                return c.getLong(0) + ":" + c.getLong(1) + ":" + c.getString(2);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    void beginMonitor(int total) {
+        monDone = monSaved = monSkipped = monErrors = 0;
+        monTotal = total;
+        monStart = SystemClock.elapsedRealtime();
+        rates.clear();
+        stamps.clear();
+        peak = 0;
+        monitorState = "Analisi audio in corso";
+        monFile = "";
+    }
+
+    void updateMonitor(int done, int total, int saved, int skipped, int errors, String file) {
+        monDone = done; monTotal = total; monSaved = saved; monSkipped = skipped; monErrors = errors; monFile = file;
+        long t = SystemClock.elapsedRealtime();
+        stamps.addLast(t);
+        while (stamps.size() > 6) stamps.removeFirst();
+        float live = stamps.size() >= 2 ? (stamps.size() - 1) * 1000f / Math.max(1, stamps.peekLast() - stamps.peekFirst()) : done * 1000f / Math.max(1, t - monStart);
+        rates.add(live);
+        if (rates.size() > 60) rates.remove(0);
+        peak = Math.max(peak, live);
+        refreshMonitor();
+    }
+
+    // ---------- microfono ----------
+    boolean recording = false;
+    volatile boolean cancelMic = false;
+
+    void microphone() {
+        if (recording) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 61);
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Riconoscimento offline")
+                .setMessage("Registra fino a 12 secondi. Il confronto riguarda i primi 59 secondi dei riferimenti. Nessun audio viene salvato.")
+                .setPositiveButton("Ascolta", (d, w) -> capture()).setNegativeButton("Annulla", null).show();
+    }
+
+    @Override public void onRequestPermissionsResult(int r, String[] p, int[] g) {
+        super.onRequestPermissionsResult(r, p, g);
+        if (r == 61 && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) microphone();
+    }
+
+    void capture() {
+        if (recording) return;
+        recording = true;
+        cancelMic = false;
+        if (player != null) player.pause();
+        ProgressDialog dialog = new ProgressDialog(this);
+        dialog.setMessage("Ascolto e confronto offline…");
+        dialog.setCancelable(false);
+        dialog.setButton(DialogInterface.BUTTON_NEGATIVE, "Interrompi", (d, w) -> cancelMic = true);
+        dialog.show();
+        new Thread(() -> {
+            String result;
+            AudioRecord rec = null;
+            try {
+                int size = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                if (size <= 0) throw new Exception("Microfono non compatibile con 8 kHz");
+                rec = new AudioRecord(MediaRecorder.AudioSource.MIC, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(size, 4096));
+                if (rec.getState() != AudioRecord.STATE_INITIALIZED) throw new Exception("Microfono non disponibile");
+                short[] pcm = new short[96000];
+                int n = 0;
+                rec.startRecording();
+                while (n < pcm.length && !cancelMic) {
+                    int k = rec.read(pcm, n, Math.min(1024, pcm.length - n));
+                    if (k <= 0) throw new Exception("Lettura microfono fallita");
+                    n += k;
+                }
+                rec.stop();
+                if (cancelMic) result = "Interrotto";
+                else try (Catalog c = new Catalog(this)) { result = c.microphone(AudioPrint.pcm(pcm)); }
+            } catch (Exception e) {
+                result = e.toString();
+            } finally {
+                if (rec != null) rec.release();
+            }
+            String report = result;
+            runOnUiThread(() -> {
+                recording = false;
+                dialog.dismiss();
+                if (!isFinishing() && !cancelMic)
+                    new AlertDialog.Builder(this).setTitle("Candidati dal microfono").setMessage(report + "\n\nCandidati sperimentali, da verificare.").setPositiveButton("Chiudi", null).show();
+            });
+        }).start();
+    }
 }

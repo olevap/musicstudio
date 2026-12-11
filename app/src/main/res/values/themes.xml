@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_bg">#087F83</color>
+    <style name="Studio" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#087F83</item>
+        <item name="android:colorPrimaryDark">#E2EEEE</item>
+        <item name="android:colorAccent">#087F83</item>
+        <item name="android:colorControlActivated">#087F83</item>
+        <item name="android:windowBackground">#E2EEEE</item>
+        <item name="android:statusBarColor">#E2EEEE</item>
+        <item name="android:navigationBarColor">#E2EEEE</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="StudioDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">#21A7AA</item>
+        <item name="android:colorPrimaryDark">#15181E</item>
+        <item name="android:colorAccent">#21A7AA</item>
+        <item name="android:colorControlActivated">#21A7AA</item>
+        <item name="android:windowBackground">#15181E</item>
+        <item name="android:statusBarColor">#15181E</item>
+        <item name="android:navigationBarColor">#15181E</item>
+    </style>
+</resources>
