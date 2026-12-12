@@ -80,7 +80,7 @@ import java.util.Set;
 
 public class MainActivity extends Activity {
 
-    static final String VERSION = "2.5";
+    static final String VERSION = "2.6";
 
     // ---------- stato ----------
     static class Track { final Uri uri; final String name; Track(Uri u, String n) { uri = u; name = n; } }
@@ -360,6 +360,89 @@ public class MainActivity extends Activity {
         }, h::post);
         String saved = getPreferences(0).getString("tree", null);
         if (saved != null) { tree = Uri.parse(saved); scan(); } else render();
+        handleShare(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handleShare(i);
+    }
+
+    // ---------- 2.6: link Spotify condivisi ----------
+    String spotifyId, spotifyTitle;
+
+    /** "Condividi" da Spotify: legge il titolo e cerca il brano nella libreria locale. */
+    void handleShare(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return;
+        String text = i.getStringExtra(Intent.EXTRA_TEXT);
+        i.setAction(Intent.ACTION_MAIN); // non ripetere se l'attività viene ricreata
+        String id = OnlineTags.spotifyTrackId(text);
+        if (id == null) { message("Il testo condiviso non contiene un brano Spotify"); return; }
+        message("Leggo il brano da Spotify…");
+        new Thread(() -> {
+            String title;
+            try {
+                title = OnlineTags.spotifyTitle(id);
+            } catch (Exception e) {
+                title = "";
+            }
+            String t = title;
+            runOnUiThread(() -> {
+                spotifyId = id;
+                spotifyTitle = t;
+                if (!scanning) showSpotifyMatches();
+            });
+        }).start();
+    }
+
+    void showSpotifyMatches() {
+        if (spotifyId == null || isFinishing()) return;
+        String id = spotifyId, title = spotifyTitle;
+        spotifyId = null;
+        ArrayList<Integer> found = new ArrayList<>();
+        ArrayList<Double> scores = new ArrayList<>();
+        if (!title.isEmpty()) {
+            String key = SmartText.key(title);
+            for (int i = 0; i < tracks.size(); i++) {
+                String name = tracks.get(i).name;
+                double sc = Math.max(SmartText.similarity(title, NameCleaner.split(NameCleaner.clean(name, false))[1]), SmartText.similarity(title, name));
+                if (key.length() >= 3 && SmartText.key(name).contains(key)) sc = Math.max(sc, 0.95);
+                if (sc < 0.6) continue;
+                int pos = 0;
+                while (pos < scores.size() && scores.get(pos) >= sc) pos++;
+                found.add(pos, i);
+                scores.add(pos, sc);
+            }
+        }
+        while (found.size() > 6) { found.remove(6); scores.remove(6); }
+        String head = title.isEmpty() ? "Brano Spotify" : "Da Spotify: " + title;
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(head)
+                .setNeutralButton("Apri in Spotify", (d, w) -> openSpotify(id))
+                .setNegativeButton("Chiudi", null);
+        if (found.isEmpty()) {
+            b.setMessage(tracks.isEmpty() ? "Scegli prima la cartella della musica per cercare il brano nella libreria."
+                    : "Il brano non è nella libreria di questa cartella.");
+        } else {
+            String[] items = new String[found.size()];
+            for (int i = 0; i < items.length; i++) items[i] = tracks.get(found.get(i)).name + "  (" + Math.round(scores.get(i) * 100) + "%)";
+            b.setItems(items, (d, w) -> {
+                int index = found.get(w);
+                Track t = tracks.get(index);
+                new AlertDialog.Builder(this).setTitle(t.name).setItems(new String[]{"Riproduci", "Normalizza (LUFS)", "Strumenti…"}, (d2, k) -> {
+                    if (k == 0) start(index); else if (k == 1) startNorm(t.uri, t.name); else tools(t);
+                }).show();
+            });
+        }
+        b.show();
+    }
+
+    void openSpotify(String id) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("spotify:track:" + id)));
+        } catch (Exception e) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/track/" + id))); }
+            catch (Exception e2) { message("Nessuna app per aprire Spotify"); }
+        }
     }
 
     @Override protected void onStart() { super.onStart(); h.removeCallbacks(tick); h.post(tick); }
@@ -373,6 +456,7 @@ public class MainActivity extends Activity {
         cancelMic = true;
         cancelIndex = true;
         normCancel = true;
+        albumCancel = true;
         super.onDestroy();
     }
 
@@ -385,6 +469,7 @@ public class MainActivity extends Activity {
         updateBack();
         root.removeAllViews();
         root.setBackgroundColor(cDeep);
+        albumBar = null; albumStatusView = null; albumRunBtn = null;
         mRing = null; libAdapter = null; trackName = null; now = null; timeText = null; seek = null; playBtn = null;
         statusText = null; tabSub = null; normPreviewBtn = null; normExportBtn = null;
         if (page.equals("normalizza")) { buildNormalizeScreen(); return; }
@@ -419,7 +504,7 @@ public class MainActivity extends Activity {
         tabScroll.setHorizontalScrollBarEnabled(false);
         tabScroll.setBackgroundColor(cDeep);
         LinearLayout tabs = row();
-        boolean toolsTab = page.equals("strumenti") || page.equals("normalizza"), playerTab = page.equals("lettore");
+        boolean toolsTab = page.equals("strumenti") || page.equals("normalizza") || page.equals("album"), playerTab = page.equals("lettore");
         tabs.addView(tab("Players", !toolsTab && !playerTab, () -> show("players")));
         tabs.addView(tab("Strumenti Audio & ID3", toolsTab, () -> show("strumenti")));
         View sub = tab(currentLabel("Nessun brano"), playerTab, () -> show("lettore"));
@@ -449,6 +534,7 @@ public class MainActivity extends Activity {
         rail.addView(railButton("✨", "Batch", false, this::indexFolder));
         rail.addView(railButton("🎚", "Audio", false, this::audioSettings));
         rail.addView(railButton("🔊", "LUFS", page.equals("normalizza"), () -> show("normalizza")));
+        rail.addView(railButton("💿", "Album", page.equals("album"), () -> show("album")));
         rail.addView(railButton("💾", "Salva", false, () -> catalogFile(true)));
         rail.addView(railButton("◐", "Tema", false, this::toggleTheme));
         railScroll.addView(rail);
@@ -466,6 +552,7 @@ public class MainActivity extends Activity {
             case "strumenti": buildTools(); break;
             case "lettore": buildPlayer(); break;
             case "normalizza": buildNormalize(); break;
+            case "album": buildAlbum(); break;
             default: buildStudio();
         }
 
@@ -615,6 +702,7 @@ public class MainActivity extends Activity {
         String s = scanning ? "Scansione cartella…" : tracks.size() + " brani in libreria • " + folderName();
         if (indexing) s = "Indicizzazione " + monDone + " / " + monTotal + " • " + s;
         if (normBusy) s = "Normalizzazione " + Math.round(normProgress * 100) + "% • " + s;
+        if (albumBusy) s = "Album " + Math.round(albumProgress * 100) + "% • " + s;
         statusText.setText(s);
     }
 
@@ -880,25 +968,28 @@ public class MainActivity extends Activity {
         c.addView(label("Le modifiche ai tag creano sempre una copia: l'originale non viene toccato.", 12, cMuted, false), margins(lp(-2, -2), 0, -4, 0, 12));
         tiles(c, new String[][]{
                 {"🔊", "Normalizzazione LUFS", "Misura EBU R128 e crea una copia normalizzata"},
+                {"💿", "Mastering album", "Tutto l'album normalizzato, con playlist e report"},
                 {"🎚", "Equalizzatore e audio", "Bassi, medi, alti, guadagno, ReplayGain"},
-                {"✎", "Metadati MP3", "Titolo, artista, album, anno"},
+                {"✎", "Metadati MP3", "Titolo, artista, album, anno, ricerca online"},
                 {"🖼", "Copertina MP3", "Inserisce un'immagine JPEG o PNG"},
                 {"⧉", "Rinomina copia", "Salva il brano con un altro nome"},
                 {"📈", "Analizza volume", "Livello RMS e attenuazione per brano"},
                 {"ℹ", "Leggi metadati", "Titolo, artista, durata, bitrate"},
                 {"⇄", "Rinomina gruppo", "Artista - Titolo dai tag, con anteprima"},
+                {"🧽", "Pulisci nomi file", "Toglie (Official Video), [320kbps], link, con anteprima"},
                 {"↶", "Annulla rinomina", "Ripristina i nomi dell'ultimo gruppo"},
                 {"☰", "Modifica complessiva", "Filtra e apri l'editor di ogni MP3"},
                 {"🧹", "Pulisci cache", "Libera la cache, il catalogo resta"}},
                 new Runnable[]{
                         () -> show("normalizza"),
+                        () -> show("album"),
                         this::audioSettings,
                         () -> pickTrack("Metadati di", true, this::metadata),
                         () -> pickTrack("Copertina per", true, this::askCover),
                         () -> pickTrack("Copia di", false, this::askCopyName),
                         () -> pickTrack("Volume di", false, this::analyzeVolume),
                         () -> pickTrack("Metadati di", false, this::readTags),
-                        this::batchRename, this::undoRename, this::manualAll, this::clearCache});
+                        this::batchRename, this::cleanNames, this::undoRename, this::manualAll, this::clearCache});
         page(c);
     }
 
@@ -1572,6 +1663,316 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+
+    // ---------- 2.6: mastering album in blocco ----------
+    /** Brano dell'album: misura prima, guadagno scelto, misura dopo, nome di uscita. */
+    static final class AlbumItem {
+        final Track track;
+        LoudMeter.Stats before, after;
+        double gain;
+        String status = "In attesa", outName = "";
+        AlbumItem(Track t) { track = t; }
+    }
+
+    final ArrayList<AlbumItem> albumItems = new ArrayList<>();
+    volatile boolean albumBusy, albumCancel;
+    volatile float albumProgress;
+    String albumStatus = "", albumReport = "";
+    Bar albumBar;
+    TextView albumStatusView, albumRunBtn;
+
+    SharedPreferences ap() { return getSharedPreferences("album", 0); }
+    int albumMode() { return ap().getInt("mode", 0); }            // 0 album, 1 brano per brano
+    float albumTarget() { return ap().getFloat("target", -14f); }
+    boolean albumLimiter() { return ap().getBoolean("limiter", true); }
+    boolean albumNumber() { return ap().getBoolean("number", true); }
+    boolean albumClean() { return ap().getBoolean("clean", true); }
+    int albumFormat() { return ap().getInt("format", Loudness.M4A); }
+
+    void setAlbum(String key, Object v) {
+        SharedPreferences.Editor e = ap().edit();
+        if (v instanceof Boolean) e.putBoolean(key, (Boolean) v);
+        else if (v instanceof Float) e.putFloat(key, (Float) v);
+        else e.putInt(key, (Integer) v);
+        e.apply();
+        computeAlbumGains();
+        render();
+    }
+
+    /**
+     * Loudness dell'album: media energetica dei loudness integrati pesata sulla durata.
+     * È un'approssimazione del loudness integrato dell'intero album (gate per brano, non globale).
+     */
+    static double albumLoudness(java.util.List<AlbumItem> items) {
+        double energy = 0, seconds = 0;
+        for (AlbumItem it : items) {
+            if (it.before == null || it.before.silent()) continue;
+            double d = Math.max(1, it.before.seconds());
+            energy += d * Math.pow(10, it.before.integrated / 10);
+            seconds += d;
+        }
+        return seconds == 0 ? Double.NaN : 10 * Math.log10(energy / seconds);
+    }
+
+    /** Guadagni: in modalità album uno solo per tutti (le differenze fra brani restano), altrimenti uno per brano. */
+    void computeAlbumGains() {
+        double target = albumTarget(), album = albumLoudness(albumItems);
+        boolean lim = albumLimiter();
+        double maxPeak = -120;
+        for (AlbumItem it : albumItems) if (it.before != null && !it.before.silent()) maxPeak = Math.max(maxPeak, it.before.truePeak);
+        double albumGain = Double.isNaN(album) ? 0 : target - album;
+        if (!lim) albumGain = Math.min(albumGain, -1.0 - maxPeak); // senza limitatore nessun picco sopra -1 dBTP
+        for (AlbumItem it : albumItems) {
+            if (it.before == null || it.before.silent()) { it.gain = 0; continue; }
+            double g = albumMode() == 0 ? albumGain : target - it.before.integrated;
+            if (!lim && albumMode() == 1) g = Math.min(g, -1.0 - it.before.truePeak);
+            it.gain = Math.max(-30, Math.min(20, g));
+        }
+        for (int i = 0; i < albumItems.size(); i++) albumItems.get(i).outName = albumOutName(albumItems.get(i).track.name, i + 1);
+    }
+
+    String albumOutName(String name, int number) {
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        if (albumClean()) { String c = NameCleaner.clean(base, true); if (!c.isEmpty()) base = c; }
+        base = base.replaceAll("[\\\\/:*?\"<>|]", "_");
+        String prefix = albumNumber() ? String.format(Locale.ROOT, "%02d - ", number) : "";
+        return prefix + base + (albumFormat() == Loudness.M4A ? ".m4a" : ".wav");
+    }
+
+    void chooseAlbumTracks() {
+        if (albumBusy) { message("Attendi la fine dell'operazione"); return; }
+        if (tracks.isEmpty()) { message("Scegli prima una cartella con l'album"); return; }
+        String[] names = new String[tracks.size()];
+        boolean[] checked = new boolean[tracks.size()];
+        java.util.HashSet<Uri> already = new java.util.HashSet<>();
+        for (AlbumItem it : albumItems) already.add(it.track.uri);
+        for (int i = 0; i < names.length; i++) { names[i] = tracks.get(i).name; checked[i] = already.isEmpty() || already.contains(tracks.get(i).uri); }
+        new AlertDialog.Builder(this).setTitle("Brani dell'album")
+                .setMultiChoiceItems(names, checked, (d, i, v) -> checked[i] = v)
+                .setPositiveButton("Analizza", (d, w) -> {
+                    ArrayList<Track> chosen = new ArrayList<>();
+                    for (int i = 0; i < checked.length; i++) if (checked[i]) chosen.add(tracks.get(i));
+                    analyzeAlbum(chosen);
+                })
+                .setNeutralButton("Tutti", (d, w) -> analyzeAlbum(new ArrayList<>(tracks)))
+                .setNegativeButton("Annulla", null).show();
+    }
+
+    void analyzeAlbum(ArrayList<Track> chosen) {
+        if (chosen.isEmpty()) { message("Nessun brano scelto"); return; }
+        albumItems.clear();
+        for (Track t : chosen) albumItems.add(new AlbumItem(t));
+        albumReport = "";
+        runAlbumJob("Analisi", (it, i, n) -> {
+            it.before = Loudness.analyze(this, it.track.uri, f -> albumStep(i, n, f, 1));
+            it.status = it.before.silent() ? "Silenzioso, escluso" : f1(it.before.integrated) + " LUFS";
+        }, () -> { computeAlbumGains(); albumStatus = "Analisi completata: scegli le opzioni ed esporta"; });
+    }
+
+    interface AlbumWork { void run(AlbumItem it, int index, int total) throws Exception; }
+
+    boolean albumStep(int i, int n, float f, int passes) {
+        albumProgress = (i + f) / n;
+        runOnUiThread(this::refreshAlbumProgress);
+        return !albumCancel;
+    }
+
+    /** Esegue un lavoro su ogni brano in un thread, con avanzamento e interruzione. */
+    void runAlbumJob(String what, AlbumWork work, Runnable done) {
+        albumBusy = true;
+        albumCancel = false;
+        albumProgress = 0;
+        albumStatus = what + "…";
+        show("album");
+        ArrayList<AlbumItem> items = new ArrayList<>(albumItems);
+        new Thread(() -> {
+            int errors = 0;
+            String stopped = null;
+            for (int i = 0; i < items.size(); i++) {
+                AlbumItem it = items.get(i);
+                albumStatus = what + " " + (i + 1) + " di " + items.size() + ": " + it.track.name;
+                runOnUiThread(this::refreshAlbumProgress);
+                try {
+                    work.run(it, i, items.size());
+                } catch (Loudness.Cancelled e) {
+                    stopped = what + " interrotta";
+                    break;
+                } catch (Exception e) {
+                    errors++;
+                    it.status = "Errore: " + e.getMessage();
+                }
+            }
+            int err = errors;
+            String stop = stopped;
+            runOnUiThread(() -> {
+                albumBusy = false;
+                if (stop != null) albumStatus = stop;
+                else { done.run(); if (err > 0) albumStatus += " (" + err + " errori)"; }
+                if (!isFinishing()) { if (page.equals("album")) render(); else message(albumStatus); }
+            });
+        }).start();
+    }
+
+    void refreshAlbumProgress() {
+        if (albumBar != null) albumBar.set(albumProgress);
+        if (albumStatusView != null) albumStatusView.setText(albumStatus + (albumBusy ? " • " + Math.round(albumProgress * 100) + "%" : ""));
+        if (albumRunBtn != null) albumRunBtn.setText(albumBusy ? "■  Interrompi" : "⤓  Esporta album");
+        updateStatus();
+    }
+
+    void exportAlbum() {
+        if (albumItems.isEmpty() || albumItems.get(0).before == null) { message("Analizza prima i brani"); return; }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        message("Scegli o crea la cartella in cui salvare l'album");
+        startActivityForResult(i, 41);
+    }
+
+    void runAlbumExport(Uri treeUri) {
+        try { getContentResolver().takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Exception ignored) {}
+        Uri dir = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri));
+        computeAlbumGains();
+        int format = albumFormat();
+        boolean lim = albumLimiter();
+        float ceil = lim ? -1.5f : 0f; // come nella normalizzazione singola: picco reale finale entro -1 dBTP
+        String mime = format == Loudness.M4A ? "audio/mp4" : "audio/x-wav";
+        double album = albumLoudness(albumItems);
+        String mode = albumMode() == 0 ? "album" : "brano per brano";
+        float target = albumTarget();
+        runAlbumJob("Esportazione", (it, i, n) -> {
+            if (it.before == null || it.before.silent()) { it.status = "Saltato (silenzioso)"; return; }
+            File tmp = new File(getCacheDir(), "album_" + i + (format == Loudness.M4A ? ".m4a" : ".wav"));
+            Uri dest = null;
+            try {
+                it.after = Loudness.process(this, it.track.uri, it.gain, lim, ceil, false, tmp, format, f -> albumStep(i, n, f, 1));
+                dest = DocumentsContract.createDocument(getContentResolver(), dir, mime, it.outName);
+                if (dest == null) throw new Exception("Impossibile creare il file");
+                try (InputStream in = new java.io.FileInputStream(tmp); OutputStream out = getContentResolver().openOutputStream(dest, "wt")) {
+                    if (out == null) throw new Exception("Cartella non scrivibile");
+                    Id3.copy(in, out);
+                }
+                it.status = f1(it.after.integrated) + " LUFS • " + f1(it.after.truePeak) + " dBTP";
+            } catch (Exception e) {
+                if (dest != null) try { DocumentsContract.deleteDocument(getContentResolver(), dest); } catch (Exception ignored) {}
+                throw e;
+            } finally {
+                tmp.delete();
+            }
+        }, () -> {
+            String files = writeAlbumExtras(dir, album, mode, target);
+            int ok = 0;
+            for (AlbumItem it : albumItems) if (it.after != null) ok++;
+            albumStatus = ok + " brani esportati" + files;
+        });
+    }
+
+    /** Playlist M3U8 e report CSV (separatore ";" per Excel italiano) nella cartella dell'album. */
+    String writeAlbumExtras(Uri dir, double album, String mode, float target) {
+        StringBuilder m3u = new StringBuilder("#EXTM3U\n");
+        StringBuilder csv = new StringBuilder("﻿N.;File originale;File esportato;LUFS prima;Picco reale prima (dBTP);Guadagno (dB);LUFS dopo;Picco reale dopo (dBTP)\n");
+        int n = 0;
+        for (int i = 0; i < albumItems.size(); i++) {
+            AlbumItem it = albumItems.get(i);
+            if (it.after == null) continue;
+            n++;
+            String title = it.outName.replaceAll("\\.(m4a|wav)$", "").replaceFirst("^\\d{2} - ", "");
+            m3u.append("#EXTINF:").append(Math.round(it.after.seconds())).append(',').append(title).append('\n').append(it.outName).append('\n');
+            csv.append(i + 1).append(';').append(csvCell(it.track.name)).append(';').append(csvCell(it.outName)).append(';')
+                    .append(f1(it.before.integrated)).append(';').append(f1(it.before.truePeak)).append(';').append(s1(it.gain)).append(';')
+                    .append(f1(it.after.integrated)).append(';').append(f1(it.after.truePeak)).append('\n');
+        }
+        if (n == 0) return "";
+        csv.append("\nModalità;").append(mode).append("\nObiettivo;").append(f1(target)).append(" LUFS\nLoudness album prima;")
+                .append(Double.isNaN(album) ? "—" : f1(album)).append(" LUFS\nMusicStudio;").append(VERSION).append('\n');
+        boolean a = writeText(dir, "audio/x-mpegurl", "playlist.m3u8", m3u.toString());
+        boolean b = writeText(dir, "text/csv", "report loudness.csv", csv.toString());
+        albumReport = (a ? "playlist.m3u8" : "") + (a && b ? " e " : "") + (b ? "report loudness.csv" : "");
+        return albumReport.isEmpty() ? "" : ", con " + albumReport;
+    }
+
+    static String csvCell(String s) { return s.contains(";") || s.contains("\"") ? "\"" + s.replace("\"", "\"\"") + "\"" : s; }
+
+    boolean writeText(Uri dir, String mime, String name, String text) {
+        try {
+            Uri u = DocumentsContract.createDocument(getContentResolver(), dir, mime, name);
+            if (u == null) return false;
+            try (OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
+                if (out == null) return false;
+                out.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    void buildAlbum() {
+        LinearLayout c = column();
+        c.addView(heading("Mastering album"));
+        c.addView(label("Misura ogni brano (EBU R128) e salva copie normalizzate in una cartella, con playlist e report. Gli originali non vengono toccati.",
+                12, cMuted, false), margins(lp(-2, -2), 0, -4, 0, 12));
+
+        // brani
+        LinearLayout files = section("💿", "Brani", albumItems.isEmpty() ? "Scegli i brani dalla cartella corrente" : albumItems.size() + " brani");
+        files.addView(button(albumItems.isEmpty() ? "Scegli i brani…" : "Cambia brani…", 0, this::chooseAlbumTracks), lp(-1, -2));
+        c.addView(files, margins(lp(-1, -2), 0, 0, 0, 10));
+
+        // impostazioni
+        LinearLayout opt = section("🎚", "Obiettivo e modalità", null);
+        Flow chips = new Flow(this, dp(6));
+        float[] targets = {-14f, -16f, -18f, -23f};
+        String[] tnames = {"Streaming −14", "Apple / podcast −16", "Classica −18", "Broadcast −23"};
+        for (int i = 0; i < targets.length; i++) {
+            float tv = targets[i];
+            chips.addView(chip(tnames[i], Math.abs(albumTarget() - tv) < 0.01, () -> setAlbum("target", tv)));
+        }
+        opt.addView(chips, margins(lp(-1, -2), 0, 0, 0, 10));
+        opt.addView(segmented(new String[]{"Album (stesso guadagno)", "Brano per brano"}, albumMode(), k -> setAlbum("mode", k)), margins(lp(-1, -2), 0, 0, 0, 6));
+        opt.addView(label(albumMode() == 0 ? "Le differenze di volume fra i brani restano quelle volute dall'artista."
+                : "Ogni brano viene portato all'obiettivo: utile per raccolte di brani diversi.", 12, cMuted, false), margins(lp(-1, -2), 0, 0, 0, 8));
+        opt.addView(segmented(new String[]{"M4A (AAC)", "WAV 16 bit"}, albumFormat() == Loudness.M4A ? 0 : 1, k -> setAlbum("format", k == 0 ? Loudness.M4A : Loudness.WAV)), margins(lp(-1, -2), 0, 0, 0, 4));
+        opt.addView(settingRow("Limitatore picco reale", "Tetto −1 dBTP; senza, il guadagno viene ridotto per non superarlo", albumLimiter(), v -> setAlbum("limiter", v)));
+        opt.addView(settingRow("Numera i brani", "01 - , 02 - … nell'ordine della lista", albumNumber(), v -> setAlbum("number", v)));
+        opt.addView(settingRow("Pulisci i nomi", "Toglie (Official Video), [320kbps], link e mette le iniziali maiuscole", albumClean(), v -> setAlbum("clean", v)));
+        c.addView(opt, margins(lp(-1, -2), 0, 0, 0, 10));
+
+        // riepilogo e brani
+        if (!albumItems.isEmpty()) {
+            LinearLayout sum = section("📊", "Riepilogo", null);
+            double album = albumLoudness(albumItems);
+            sum.addView(label("Loudness album: " + (Double.isNaN(album) ? "—" : f1(album) + " LUFS") + "   •   Obiettivo: " + f1(albumTarget()) + " LUFS", 13, cText, true));
+            for (AlbumItem it : albumItems) {
+                LinearLayout r = column();
+                r.setPadding(0, dp(8), 0, dp(8));
+                TextView n = label(it.outName.isEmpty() ? it.track.name : it.outName, 13, cText, false);
+                n.setSingleLine();
+                n.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                r.addView(n);
+                String line = it.before == null ? it.status
+                        : f1(it.before.integrated) + " LUFS • " + f1(it.before.truePeak) + " dBTP • guadagno " + s1(it.gain) + " dB"
+                        + (it.after != null ? "  →  " + it.status : it.before.silent() ? " • escluso" : "");
+                r.addView(label(line, 12, it.after != null ? cAccent : cMuted, false));
+                sum.addView(r);
+                sum.addView(divider(), lp(-1, dp(1)));
+            }
+            if (!albumReport.isEmpty()) sum.addView(label("Salvati anche: " + albumReport, 12, cGood, false), margins(lp(-1, -2), 0, 8, 0, 0));
+            c.addView(sum, margins(lp(-1, -2), 0, 0, 0, 10));
+        }
+
+        // avanzamento e azione
+        albumStatusView = label("", 12, cMuted, false);
+        c.addView(albumStatusView, margins(lp(-1, -2), 0, 4, 0, 6));
+        albumBar = new Bar(8);
+        c.addView(albumBar, margins(lp(-1, -2), 0, 0, 0, 10));
+        albumRunBtn = button("", 1, () -> {
+            if (albumBusy) { albumCancel = true; albumStatus = "Interruzione…"; refreshAlbumProgress(); } else exportAlbum();
+        });
+        c.addView(albumRunBtn, lp(-1, -2));
+        refreshAlbumProgress();
+        page(c);
+    }
+
     // ---------- lettore ----------
     void sync() {
         if (player == null) return;
@@ -1659,6 +2060,7 @@ public class MainActivity extends Activity {
         if (r == 21) { saveCopy(d.getData()); return; }
         if (r == 22) { pickCover(d.getData()); return; }
         if (r == 32) { runExport(d.getData()); return; }
+        if (r == 41) { runAlbumExport(d.getData()); return; }
         if (r == 31) {
             Uri u = d.getData();
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
@@ -1698,6 +2100,7 @@ public class MainActivity extends Activity {
                 sync();
                 render();
                 if (err != null) message("Accesso non riuscito: cambia cartella");
+                showSpotifyMatches();
             });
         }).start();
     }
@@ -1906,6 +2309,11 @@ public class MainActivity extends Activity {
     void metadata(Track t) {
         String[] labels = {"Titolo", "Artista", "Album", "Anno"}, ids = {"TIT2", "TPE1", "TALB", "TYER"};
         String[] values = readMeta(t);
+        if (values[0].isEmpty() && values[1].isEmpty()) { // senza tag: proposta dal nome del file pulito
+            String[] parts = NameCleaner.split(NameCleaner.clean(t.name, true));
+            values[1] = parts[0];
+            values[0] = parts[1];
+        }
         LinearLayout l = column();
         l.setPadding(dp(20), dp(8), dp(20), 0);
         EditText[] fields = new EditText[4];
@@ -1917,12 +2325,80 @@ public class MainActivity extends Activity {
             fields[i].setText(values[i]);
             l.addView(fields[i]);
         }
-        new AlertDialog.Builder(this).setTitle("Metadati MP3").setView(l).setPositiveButton("Salva copia", (d, w) -> {
-            pending = t; cover = null;
+        TextView info = label("«Cerca online» usa MusicBrainz e Cover Art Archive: compila i campi e aggiunge la copertina alla copia.", 12, cMuted, false);
+        l.addView(info, margins(lp(-1, -2), 0, 6, 0, 0));
+        byte[][] found = new byte[1][];
+        String[] foundMime = new String[1];
+        AlertDialog dlg = new AlertDialog.Builder(this).setTitle("Metadati MP3").setView(l).setPositiveButton("Salva copia", (d, w) -> {
+            pending = t;
+            cover = found[0];
+            coverMime = foundMime[0];
             changes = new HashMap<>();
             for (int i = 0; i < 4; i++) changes.put(ids[i], fields[i].getText().toString());
             destination(t.name);
-        }).setNegativeButton("Annulla", null).show();
+        }).setNeutralButton("Cerca online", null).setNegativeButton("Annulla", null).create();
+        dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            // il pulsante non chiude il dialogo: la ricerca compila i campi sul posto
+            String title = fields[0].getText().toString(), artist = fields[1].getText().toString();
+            if (title.trim().isEmpty()) { message("Scrivi almeno il titolo"); return; }
+            v.setEnabled(false);
+            info.setText("Ricerca su MusicBrainz…");
+            new Thread(() -> {
+                String msg;
+                OnlineTags.Result r = null;
+                try {
+                    r = OnlineTags.lookup(artist, title);
+                    msg = r == null ? "Nessun risultato abbastanza simile: controlla titolo e artista" : null;
+                } catch (Exception e) {
+                    msg = "Ricerca non riuscita: " + e.getMessage();
+                }
+                OnlineTags.Result res = r;
+                String m = msg;
+                runOnUiThread(() -> {
+                    v.setEnabled(true);
+                    if (res == null) { info.setText(m); return; }
+                    String[] got = {res.title, res.artist, res.album, res.year};
+                    for (int i = 0; i < 4; i++) if (!got[i].isEmpty()) fields[i].setText(got[i]);
+                    found[0] = res.cover;
+                    foundMime[0] = res.coverMime;
+                    info.setText("Trovato su MusicBrainz (affidabilità " + res.score + "%). "
+                            + (res.cover != null ? "Copertina " + res.cover.length / 1024 + " KB: sarà inserita nella copia." : "Nessuna copertina disponibile.")
+                            + " Controlla i campi prima di salvare.");
+                });
+            }).start();
+        }));
+        dlg.show();
+    }
+
+    // ---------- 2.6: pulizia nomi file ----------
+    void cleanNames() {
+        if (renaming) return;
+        if (tracks.isEmpty()) { message("Scegli prima una cartella"); return; }
+        ArrayList<Track> selected = new ArrayList<>();
+        ArrayList<String> names = new ArrayList<>();
+        java.util.HashSet<String> taken = new java.util.HashSet<>();
+        for (Track t : tracks) taken.add(t.name.toLowerCase(Locale.ROOT));
+        for (Track t : tracks) {
+            String n = NameCleaner.clean(t.name, true);
+            if (n.isEmpty() || n.equals(t.name) || t.name.lastIndexOf('.') < 0) continue;
+            if (!n.toLowerCase(Locale.ROOT).equals(t.name.toLowerCase(Locale.ROOT)) && taken.contains(n.toLowerCase(Locale.ROOT))) {
+                int dot = n.lastIndexOf('.');
+                String base = dot > 0 ? n.substring(0, dot) : n, ext = dot > 0 ? n.substring(dot) : "";
+                int k = 2;
+                while (taken.contains((base + " (" + k + ")" + ext).toLowerCase(Locale.ROOT))) k++;
+                n = base + " (" + k + ")" + ext;
+            }
+            taken.add(n.toLowerCase(Locale.ROOT));
+            selected.add(t);
+            names.add(n);
+        }
+        if (selected.isEmpty()) { message("I nomi sono già puliti"); return; }
+        String[] preview = new String[names.size()];
+        boolean[] checked = new boolean[names.size()];
+        Arrays.fill(checked, true);
+        for (int i = 0; i < preview.length; i++) preview[i] = selected.get(i).name + "\n→ " + names.get(i);
+        new AlertDialog.Builder(this).setTitle("Pulizia nomi (" + names.size() + ")").setMultiChoiceItems(preview, checked, (d, i, v) -> checked[i] = v)
+                .setPositiveButton("Rinomina", (d, w) -> applyRename(selected, names, checked)).setNegativeButton("Annulla", null).show();
     }
 
     void destination(String name) {

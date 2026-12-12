@@ -23,3 +23,11 @@ Test locali: `sh tests/run.sh`.
 ## 2.5 – Normalizzazione in stile Gemini
 - Pagina Normalizzazione a tutto schermo con la palette "Dark DSP" (azzurro e corallo) del codice Gemini: barra in alto con freccia indietro, schede File, Forma d'onda, Normalizzazione, Motore DSP, Misuratori, Ascolto e barra fissa Anteprima / Esporta.
 - Enhancer (+2 dB sopra 8 kHz) nel motore DSP; doppio passaggio anche in modalità picco e senza limitatore.
+
+## 2.6 – Mastering Suite
+Funzioni della "Mastering Suite 2.6" riviste e integrate nel motore esistente (misura EBU R128, limitatore a picco reale, esportazione M4A/WAV). Il codice della Suite ricevuto non compilava (barre rovesciate perse nelle espressioni regolari e virgolette rotte) e usava una misura LUFS approssimata: qui si usa LoudMeter.
+- **Mastering album** (Strumenti, barra laterale "Album"): sceglie i brani della cartella, misura ognuno, modalità *Album* (un solo guadagno, restano le differenze fra brani) o *Brano per brano*, obiettivo −14/−16/−18/−23 LUFS, limitatore −1 dBTP, numerazione e pulizia nomi. Salva le copie nella cartella scelta con `playlist.m3u8` e `report loudness.csv` (separatore ";"). Il loudness album è la media energetica dei brani pesata sulla durata.
+- **Pulisci nomi file**: toglie (Official Video), [HD], 320kbps, link, numeri di traccia e caratteri vietati, mette le iniziali maiuscole; anteprima e ripristino come la rinomina di gruppo. Test in `tests/NameTest.java`.
+- **Metadati MP3 → Cerca online**: MusicBrainz e Cover Art Archive compilano titolo, artista, album e anno e aggiungono la copertina alla copia. Se il file non ha tag, i campi partono dal nome del file pulito.
+- **Condividi da Spotify**: un link di brano condiviso con MusicStudio ne legge il titolo e lo cerca nella libreria (riproduci, normalizza, strumenti) oppure lo apre in Spotify. L'audio di Spotify non è accessibile: non si può normalizzare né rinominare, quindi login e anteprime della Suite non sono stati inclusi.
+- Ora l'app dichiara il permesso Internet, usato solo da "Cerca online" e dai link Spotify, su richiesta.
