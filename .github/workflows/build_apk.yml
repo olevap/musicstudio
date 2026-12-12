@@ -38,15 +38,15 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Prepara APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.6.6.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.6.7.apk
 
       - name: Carica artefatto APK
         uses: actions/upload-artifact@v4
         with:
-          name: MusicStudio-2.6.6-APK
-          path: MusicStudio-2.6.6.apk
+          name: MusicStudio-2.6.7-APK
+          path: MusicStudio-2.6.7.apk
 
       - name: Pubblica release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.6.6-build-${{ github.run_number }}" MusicStudio-2.6.6.apk --target "${{ github.sha }}" --title "MusicStudio 2.6.6 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."
+        run: gh release create "v2.6.7-build-${{ github.run_number }}" MusicStudio-2.6.7.apk --target "${{ github.sha }}" --title "MusicStudio 2.6.7 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."

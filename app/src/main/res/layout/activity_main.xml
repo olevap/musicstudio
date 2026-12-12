@@ -23,7 +23,7 @@
                 android:id="@+id/txt_main_titolo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="MusicStudio 2.6.6"
+                android:text="MusicStudio 2.6.7"
                 android:textColor="@color/dsp_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -117,12 +117,21 @@
                 android:text="STUDIO MASTERING SINGOLO &amp; AUTO-COVER" />
 
             <Button
+                android:id="@+id/btn_main_organizza"
+                style="@style/DspButton.Dark"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:text="ORGANIZZA E RINOMINA ALBUM"
+                android:textColor="@color/dsp_cyan" />
+
+            <Button
                 android:id="@+id/btn_main_album_batch"
                 style="@style/DspButton.Amber"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
                 android:layout_marginTop="10dp"
-                android:text="ALBUM BATCH + RENDER M4A + M3U8" />
+                android:text="NORMALIZZAZIONE AUDIO • MASTER M4A + M3U8" />
 
             <Button
                 android:id="@+id/btn_main_play"

@@ -31,9 +31,10 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/txt_batch_titolo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Album Batch Mastering v2.6.6"
+                android:text="Album Batch"
                 android:textColor="#F0F4F8"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -278,6 +279,7 @@
                 android:padding="16dp">
 
                 <LinearLayout
+                    android:id="@+id/card_loudness"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_card_dsp"
@@ -288,7 +290,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.05"
-                        android:text="3 · LOUDNESS"
+                        android:text="LOUDNESS"
                         android:textColor="#29E7FF"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -358,6 +360,7 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/card_nomi"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -417,6 +420,17 @@
                         android:layout_marginTop="8dp"
                         android:checked="true"
                         android:text="Rinomina i file originali"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/switch_batch_tag"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Scrivi i tag (artista, album, numero, anno)"
                         android:textColor="#F0F4F8"
                         android:textSize="12sp" />
 

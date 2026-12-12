@@ -72,6 +72,12 @@ public class AlbumBatchActivity extends Activity {
     private static final int REQ_PICKER = 4013;
     private static final int REQ_WRITE = 4014;
 
+    public static final String EXTRA_MODE = "mode";
+    public static final String MODE_RENAME = "rename";
+    public static final String MODE_NORMALIZE = "normalize";
+    /** true = Normalizzazione audio (misura + master); false = Organizza e rinomina (nessuna analisi audio). */
+    private boolean normalize;
+
     // stato del brano mostrato dall'indicatore a destra
     static final int ST_WAIT = 0, ST_MEAS = 1, ST_READY = 2, ST_WORK = 3, ST_DONE = 4, ST_ERR = 5;
     static final int CORAL = 0xFFFF6B5B, GREEN = 0xFF1DB954, AMBER = 0xFFFFB74D, CYAN = 0xFF29E7FF, MUTED = 0xFF8B99A8, TEXT = 0xFFF0F4F8;
@@ -160,8 +166,13 @@ public class AlbumBatchActivity extends Activity {
     private View cardFinito;
     private final View[] pages = new View[4];
     private final TextView[] stepDots = new TextView[4], stepLabels = new TextView[4];
-    private static final String[] STEP_NAMES = {"Musica", "Brani", "Opzioni", "Avvia"};
-    private static final String[] STEP_HINTS = {"Scegli la musica", "Controlla i brani e la selezione", "Imposta loudness, nomi e tag", "Avvia la correzione"};
+    private String[] STEP_NAMES = {"Musica", "Brani", "Opzioni", "Avvia"};
+    private String[] STEP_HINTS = {"Scegli la musica", "Controlla i brani e la selezione", "Imposta nomi e tag", "Avvia la rinomina"};
+    private final Map<String, BatchTrackItem> byUri = new HashMap<>();
+    private long lastResultId = 0;
+    private String currentMeasured = null;
+    private boolean notifyAsked = false;
+    private Switch switchTag;
 
     private final List<BatchTrackItem> items = new ArrayList<>();
     private final Map<String, Double> albumAverages = new LinkedHashMap<>();
@@ -185,7 +196,15 @@ public class AlbumBatchActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_album_batch);
         DspUi.edgeToEdge(this);
+        normalize = MODE_NORMALIZE.equals(getIntent().getStringExtra(EXTRA_MODE));
+        if (normalize) {
+            STEP_NAMES = new String[]{"Musica", "Misura", "Opzioni", "Avvia"};
+            STEP_HINTS = new String[]{"Scegli la musica", "Misura LUFS dei brani scelti", "Imposta obiettivo e modalità", "Esporta i master normalizzati"};
+            MeasureService.stop(this);
+            MeasureDb.get(this).clearJob();
+        }
         bindViews();
+        configureMode();
         buildStepper();
         setupListeners();
         showStep(0);
@@ -228,10 +247,77 @@ public class AlbumBatchActivity extends Activity {
         pages[3] = findViewById(R.id.page_avvia);
         adapter = new BatchAdapter();
         listTracce.setAdapter(adapter);
-        txtLegenda.setText(Html.fromHtml("<font color='#FF6B5B'>●</font> da misurare &nbsp; <font color='#29E7FF'>◌</font> in corso &nbsp; "
-                + "<font color='#29E7FF'>●</font> pronto &nbsp; <font color='#1DB954'>✓</font> fatto &nbsp; <font color='#FFB74D'>!</font> errore", Html.FROM_HTML_MODE_LEGACY));
         txtLegenda.setTextColor(MUTED);
     }
+
+    private void configureMode() {
+        switchTag = findViewById(R.id.switch_batch_tag);
+        ((TextView) findViewById(R.id.txt_batch_titolo)).setText(normalize ? "Normalizzazione audio" : "Organizza e rinomina");
+        findViewById(R.id.card_loudness).setVisibility(normalize ? View.VISIBLE : View.GONE);
+        switchRinominaBatch.setVisibility(normalize ? View.GONE : View.VISIBLE);
+        switchTag.setVisibility(normalize ? View.GONE : View.VISIBLE);
+        switchRenderAlbumM4a.setVisibility(View.GONE);
+        switchRinominaBatch.setOnCheckedChangeListener((b, c) -> updateNav());
+        switchTag.setOnCheckedChangeListener((b, c) -> updateNav());
+        String legend = normalize
+                ? "<font color='#FF6B5B'>●</font> da misurare &nbsp; <font color='#29E7FF'>◌</font> in corso &nbsp; <font color='#29E7FF'>●</font> pronto &nbsp; <font color='#1DB954'>✓</font> esportato &nbsp; <font color='#FFB74D'>!</font> errore"
+                : "<font color='#FF6B5B'>●</font> da fare &nbsp; <font color='#29E7FF'>◌</font> in corso &nbsp; <font color='#1DB954'>✓</font> rinominato &nbsp; <font color='#FFB74D'>!</font> errore";
+        txtLegenda.setText(Html.fromHtml(legend, Html.FROM_HTML_MODE_LEGACY));
+        if (normalize) mainHandler.postDelayed(poll, 1000);
+    }
+
+    /** Legge i risultati scritti dal processo di misura e aggiorna elenco e indicatori. */
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            MeasureDb db = MeasureDb.get(AlbumBatchActivity.this);
+            boolean changed = false;
+            for (MeasureDb.Row r : db.results(lastResultId)) {
+                lastResultId = Math.max(lastResultId, r.id);
+                BatchTrackItem it = byUri.get(r.uri);
+                if (it == null) continue;
+                VolumeScan.ScanResult res = r.v == null ? null : VolumeScan.ScanResult.decode(r.v);
+                if (res != null) {
+                    double l = Math.max(-45.0, Math.min(-3.0, res.lufs));
+                    it.measuredPeakDb = res.truePeakDb;
+                    it.durationMs = res.durationMs;
+                    it.status = String.format(Locale.ITALY, "%.1f LUFS", l);
+                    it.measuredLufs = l;
+                    it.state = ST_READY;
+                } else {
+                    it.status = "Non misurato: " + (r.err == null ? "errore" : r.err);
+                    it.measuredLufs = -20.0;
+                    it.state = ST_ERR;
+                }
+                changed = true;
+            }
+            String cur = db.status("current");
+            if (cur == null ? currentMeasured != null : !cur.equals(currentMeasured)) {
+                BatchTrackItem old = currentMeasured == null ? null : byUri.get(currentMeasured);
+                if (old != null && old.state == ST_MEAS) old.state = ST_WAIT;
+                BatchTrackItem now = cur == null ? null : byUri.get(cur);
+                if (now != null && Double.isNaN(now.measuredLufs)) now.state = ST_MEAS;
+                currentMeasured = cur;
+                changed = true;
+            }
+            if (changed) {
+                recalculateAlbumMetrics();
+                adapter.notifyDataSetChanged();
+                if (step == 3) updateSummary();
+            }
+            int sel = 0, missing = 0;
+            for (BatchTrackItem it : items) if (it.selected) { sel++; if (Double.isNaN(it.measuredLufs)) missing++; }
+            if (!running) {
+                progressBatch.setVisibility(missing > 0 ? View.VISIBLE : View.GONE);
+                progressBatch.setIndeterminate(false);
+                progressBatch.setMax(Math.max(1, sel));
+                progressBatch.setProgress(sel - missing);
+            }
+            updateHeader();
+            updateNav();
+            mainHandler.postDelayed(this, 1000);
+        }
+    };
 
     private void buildStepper() {
         LinearLayout bar = findViewById(R.id.stepper);
@@ -282,6 +368,10 @@ public class AlbumBatchActivity extends Activity {
         updateHeader();
     }
 
+    private String masterName(BatchTrackItem it) {
+        return it.proposedName.replaceFirst("\\.[^.]+$", "") + ".m4a";
+    }
+
     private void updateNav() {
         btnPrev.setEnabled(step > 0 && !running);
         btnPrev.setAlpha(step > 0 && !running ? 1f : 0.4f);
@@ -299,20 +389,22 @@ public class AlbumBatchActivity extends Activity {
             btnNext.setAlpha(1f);
         } else {
             int missing = missingMeasures();
-            btnNext.setText(missing > 0 ? "ATTENDI MISURA (" + missing + ")" : "▶ AVVIA");
+            btnNext.setText(missing > 0 ? "ATTENDI MISURA (" + missing + ")" : normalize ? "▶ ESPORTA I MASTER" : "▶ AVVIA LA RINOMINA");
             btnNext.setEnabled(true);
             btnNext.setAlpha(missing > 0 ? 0.6f : 1f);
         }
     }
 
     private void updateHeader() {
-        int done = scanDone.get(), total = scanTotal.get();
-        String m = total > 0 && done < total ? " • Misura " + done + "/" + total : "";
+        int missing = missingMeasures(), sel = 0;
+        for (BatchTrackItem it : items) if (it.selected) sel++;
+        String m = missing > 0 ? " • Misura " + (sel - missing) + "/" + sel : "";
         if (running) txtStatoBatch.setText("Passo 4 di 4 • Elaborazione in corso");
         else txtStatoBatch.setText("Passo " + (step + 1) + " di 4 • " + STEP_HINTS[step] + m);
     }
 
     private int missingMeasures() {
+        if (!normalize) return 0;
         int n = 0;
         for (BatchTrackItem it : items) if (it.selected && Double.isNaN(it.measuredLufs)) n++;
         return n;
@@ -348,6 +440,13 @@ public class AlbumBatchActivity extends Activity {
         findViewById(R.id.btn_batch_add_library).setOnClickListener(v -> { if (!busy()) openTree(REQ_LIBRARY); });
         findViewById(R.id.btn_batch_svuota).setOnClickListener(v -> {
             if (busy()) return;
+            if (normalize) {
+                MeasureService.stop(this);
+                MeasureDb.get(this).clearJob();
+                lastResultId = 0;
+                currentMeasured = null;
+            }
+            byUri.clear();
             items.clear();
             albumInfo.clear();
             albums = 0;
@@ -621,6 +720,10 @@ public class AlbumBatchActivity extends Activity {
     private void integrate(List<BatchTrackItem> fresh, Map<String, AlbumInfo> infos) {
         endBusy();
         albumInfo.putAll(infos);
+        for (BatchTrackItem it : fresh) {
+            if (!normalize) it.status = "Da rinominare";
+            byUri.put(it.uri.toString(), it);
+        }
         items.addAll(fresh);
         Collections.sort(items, Comparator.comparing((BatchTrackItem o) -> displayOf(o.albumKey).toLowerCase(Locale.ROOT))
                 .thenComparingInt(o -> o.order));
@@ -689,67 +792,18 @@ public class AlbumBatchActivity extends Activity {
         return i == null ? "" : i.year;
     }
 
-    /** Misura solo i brani selezionati non ancora misurati né in coda. */
+    /** Normalizzazione: manda al processo di misura i brani selezionati non ancora misurati. */
     private void scanAllTracksLufs() {
-        int queuedNow = 0;
-        for (final BatchTrackItem item : items) {
-            if (!item.selected || item.queued || !Double.isNaN(item.measuredLufs)) continue;
-            item.queued = true;
-            queuedNow++;
-            scanTotal.incrementAndGet();
-            ioExecutor.execute(() -> {
-                try {
-                    if (!item.selected) return;
-                    item.state = ST_MEAS;
-                    VolumeScan.ScanResult scan = VolumeScan.analyze(this, item.uri);
-                    item.measuredPeakDb = scan.truePeakDb;
-                    item.durationMs = scan.durationMs;
-                    double l = Math.max(-45.0, Math.min(-3.0, scan.lufs));
-                    item.status = String.format(Locale.ITALY, "%.1f LUFS", l);
-                    item.measuredLufs = l;
-                    item.state = ST_READY;
-                } catch (Exception e) {
-                    item.status = "Non misurato (stima -20 LUFS)";
-                    item.measuredLufs = -20.0;
-                    item.state = ST_ERR;
-                } finally {
-                    if (item.state == ST_MEAS) item.state = ST_WAIT;
-                    item.queued = false;
-                    scanDone.incrementAndGet();
-                    scheduleUi();
-                }
-            });
+        if (!normalize || running) return;
+        List<String> queue = new ArrayList<>();
+        for (BatchTrackItem it : items) if (it.selected && Double.isNaN(it.measuredLufs)) queue.add(it.uri.toString());
+        if (queue.isEmpty()) return;
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !notifyAsked
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notifyAsked = true;
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 4020);
         }
-        if (queuedNow > 0) scheduleUi();
-    }
-
-    /** Aggiorna elenco, medie e avanzamento al massimo ogni 0,4 s. */
-    private void scheduleUi() {
-        mainHandler.post(() -> {
-            if (uiPending) return;
-            uiPending = true;
-            mainHandler.postDelayed(() -> {
-                uiPending = false;
-                int done = scanDone.get(), total = scanTotal.get();
-                recalculateAlbumMetrics();
-                adapter.notifyDataSetChanged();
-                if (!running) {
-                    if (done < total) {
-                        progressBatch.setVisibility(View.VISIBLE);
-                        progressBatch.setIndeterminate(false);
-                        progressBatch.setMax(total);
-                        progressBatch.setProgress(done);
-                    } else if (total > 0) {
-                        progressBatch.setVisibility(View.GONE);
-                        scanDone.set(0);
-                        scanTotal.set(0);
-                    }
-                }
-                updateHeader();
-                updateNav();
-                if (step == 3) updateSummary();
-            }, 400);
-        });
+        MeasureService.start(this, queue);
     }
 
     private void refreshAll() {
@@ -836,18 +890,24 @@ public class AlbumBatchActivity extends Activity {
             if (it.state == ST_ERR && running) err++;
         }
         int missing = missingMeasures();
-        txtRiepilogo.setText(sel + " brani in " + a.size() + (a.size() == 1 ? " album" : " album") + "\n"
-                + "Loudness: " + (albumModeUnified ? "Album Gain" : "traccia per traccia") + String.format(Locale.ITALY, ", obiettivo %.1f LUFS", targetLufs) + "\n"
-                + "Rinomina originali: " + (switchRinominaBatch.isChecked() ? "sì" : "no") + " • Numerazione: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + "\n"
-                + "Master M4A + playlist + CSV: " + (switchRenderAlbumM4a.isChecked() ? "sì" : "no") + "\n"
-                + (missing > 0 ? "Misure LUFS: mancano " + missing + " brani" : "Misure LUFS: pronte"));
+        if (normalize)
+            txtRiepilogo.setText(sel + " brani in " + a.size() + " album\n"
+                    + "Loudness: " + (albumModeUnified ? "Album Gain" : "traccia per traccia") + String.format(Locale.ITALY, ", obiettivo %.1f LUFS", targetLufs) + "\n"
+                    + "Uscita: master M4A in Musica/MusicStudio + playlist .m3u8 + report CSV\n"
+                    + "Numerazione nei nomi: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + " • Originali: non modificati\n"
+                    + (missing > 0 ? "Misure LUFS: mancano " + missing + " brani" : "Misure LUFS: pronte"));
+        else
+            txtRiepilogo.setText(sel + " brani in " + a.size() + " album\n"
+                    + "Rinomina dei file: " + (switchRinominaBatch.isChecked() ? "sì" : "no") + " • Numerazione: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + "\n"
+                    + "Tag artista/album/numero/anno: " + (switchTag.isChecked() ? "sì" : "no") + "\n"
+                    + "Audio: non toccato (la normalizzazione è una sezione a parte)");
         if (!running && !finished) {
             cntTodo.setText("● " + sel + " da fare");
             cntDone.setText("✓ 0 fatti");
             cntErr.setText("! 0 errori");
             progressRun.setMax(Math.max(1, sel));
             progressRun.setProgress(0);
-            txtFase.setText(missing > 0 ? "In attesa delle misure LUFS (" + missing + ")" : "Pronto: premi ▶ AVVIA");
+            txtFase.setText(missing > 0 ? "In attesa delle misure LUFS (" + missing + ")" : normalize ? "Pronto: premi ▶ ESPORTA I MASTER" : "Pronto: premi ▶ AVVIA LA RINOMINA");
         }
     }
 
@@ -865,6 +925,11 @@ public class AlbumBatchActivity extends Activity {
             scanAllTracksLufs();
             return;
         }
+        if (!normalize && !switchRinominaBatch.isChecked() && !switchTag.isChecked()) {
+            Toast.makeText(this, "Attiva la rinomina o i tag (passo 3)", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (normalize) { startRun(false); return; }
         // tag e rinomina modificano i file originali: per i brani della libreria serve la conferma di Android
         List<Uri> need = MediaWrite.missing(this, uris);
         if (!need.isEmpty() && MediaWrite.request(this, need, REQ_WRITE)) return;
@@ -872,15 +937,10 @@ public class AlbumBatchActivity extends Activity {
     }
 
     private void askWithoutWrite() {
-        if (!switchRenderAlbumM4a.isChecked()) {
-            Toast.makeText(this, "Senza permesso di modifica non c'è nulla da fare: attiva l'esportazione dei master", Toast.LENGTH_LONG).show();
-            return;
-        }
         new AlertDialog.Builder(this)
                 .setTitle("Permesso non concesso")
-                .setMessage("I file originali non verranno rinominati né modificati. Vuoi esportare solo i master normalizzati?")
-                .setPositiveButton("SOLO MASTER", (d, w) -> startRun(false))
-                .setNegativeButton("ANNULLA", null)
+                .setMessage("Senza il permesso di Android i file non possono essere rinominati né modificati. Riprova e scegli \"Consenti\".")
+                .setPositiveButton("OK", null)
                 .show();
     }
 
@@ -895,9 +955,9 @@ public class AlbumBatchActivity extends Activity {
             it.state = ST_WAIT;
             total++;
         }
-        final boolean doRename = switchRinominaBatch.isChecked() && allowWrite;
-        final boolean doTags = allowWrite;
-        final boolean doRenderM4a = switchRenderAlbumM4a.isChecked();
+        final boolean doRename = !normalize && switchRinominaBatch.isChecked() && allowWrite;
+        final boolean doTags = !normalize && switchTag.isChecked() && allowWrite;
+        final boolean doRenderM4a = normalize;
         final int totalTracks = total;
         final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>(), years = new LinkedHashMap<>();
         for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); years.put(key, albumYearFor(key)); }
@@ -908,7 +968,7 @@ public class AlbumBatchActivity extends Activity {
         progRun.setVisibility(View.VISIBLE);
         progressRun.setMax(totalTracks);
         progressRun.setProgress(0);
-        txtFase.setText("Elaborazione in corso…");
+        txtFase.setText(normalize ? "Esportazione dei master in corso…" : "Rinomina in corso…");
         updateCounts(0, 0, totalTracks);
         updateNav();
         updateHeader();
@@ -937,6 +997,7 @@ public class AlbumBatchActivity extends Activity {
                     try {
                         String origBefore = item.originalName;
                         String baseName = item.proposedName.replaceFirst("\\.[^.]+$", "");
+                        Process_setBackground();
                         String trackArtist = !albumArtist.isEmpty() ? albumArtist : item.tagArtist;
                         String exportedFileName = item.proposedName;
                         if (doRenderM4a) {
@@ -975,8 +1036,8 @@ public class AlbumBatchActivity extends Activity {
                             item.state = ST_DONE;
                             okCount++;
                         }
-                    } catch (Exception e) {
-                        item.status = "Errore: " + e.getMessage();
+                    } catch (Throwable e) {
+                        item.status = "Errore: " + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
                         item.state = ST_ERR;
                         errCount++;
                     }
@@ -996,7 +1057,7 @@ public class AlbumBatchActivity extends Activity {
                 }
             }
             if (doRenderM4a && groups.size() > 1) places.append("\nMaster: Musica/MusicStudio (una cartella per album)");
-            try {
+            if (doRenderM4a) try {
                 String first = names.values().iterator().next();
                 String reportName = (groups.size() == 1 ? AggressiveRenamer.safeFileName(first.isEmpty() ? "Album" : first)
                         : "Batch " + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()))
@@ -1016,10 +1077,10 @@ public class AlbumBatchActivity extends Activity {
                 txtFase.setTextColor(finalErr == 0 ? GREEN : AMBER);
                 updateCounts(finalOk, finalErr, 0);
                 cardFinito.setVisibility(View.VISIBLE);
-                txtFinitoTitolo.setText(finalErr == 0 ? "✓ Rinomina e mastering completati" : "✓ Completato • " + finalErr + " brani da controllare");
+                txtFinitoTitolo.setText(finalErr == 0 ? (normalize ? "✓ Normalizzazione completata" : "✓ Rinomina completata") : "✓ Completato • " + finalErr + " brani da controllare");
                 txtFinitoTitolo.setTextColor(finalErr == 0 ? GREEN : AMBER);
                 txtFinito.setText(finalOk + " di " + totalTracks + " brani in " + albumsDone + (albumsDone == 1 ? " album" : " album")
-                        + (doRename ? "\nFile originali rinominati" : allowWrite ? "" : "\nFile originali non modificati") + where
+                        + (doRename ? "\nFile originali rinominati" : "") + (doTags ? "\nTag scritti" : "") + (normalize ? "\nFile originali non modificati" : "") + where
                         + (finalErr > 0 ? "\nI brani con ! ambra sono al passo 2" : ""));
                 Toast.makeText(this, finalErr == 0 ? "✓ Elaborazione completata" : "Completato con " + finalErr + " errori", Toast.LENGTH_LONG).show();
                 updateNav();
@@ -1160,8 +1221,8 @@ public class AlbumBatchActivity extends Activity {
                 refreshAll();
             });
             txtOrig.setText(albums > 1 && !it.albumKey.isEmpty() ? displayOf(it.albumKey) + " • " + it.originalName : it.originalName);
-            txtNew.setText("→ " + it.proposedName);
-            txtGain.setText(String.format(Locale.ITALY, "%s • %+.1f dB", it.status, it.computedGainDb));
+            txtNew.setText("→ " + (normalize ? masterName(it) : it.proposedName));
+            txtGain.setText(normalize && !Double.isNaN(it.measuredLufs) ? String.format(Locale.ITALY, "%s • %+.1f dB", it.status, it.computedGainDb) : it.status);
             row.setAlpha(it.selected ? 1f : 0.45f);
 
             int st = it.state;
@@ -1179,8 +1240,14 @@ public class AlbumBatchActivity extends Activity {
         }
     }
 
+    private static void Process_setBackground() {
+        try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); } catch (Throwable ignored) {}
+    }
+
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacks(poll);
+        if (normalize && isFinishing()) MeasureService.stop(this);
         ioExecutor.shutdownNow();
         batchExecutor.shutdownNow();
         prepExecutor.shutdownNow();

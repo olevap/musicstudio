@@ -112,8 +112,16 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.btn_main_spotify).setOnClickListener(v -> showSpotifyDialog());
 
+        // due sezioni separate: organizzazione dei file (nessuna analisi audio) e normalizzazione
+        findViewById(R.id.btn_main_organizza).setOnClickListener(v -> {
+            Intent i = new Intent(this, AlbumBatchActivity.class);
+            i.putExtra(AlbumBatchActivity.EXTRA_MODE, AlbumBatchActivity.MODE_RENAME);
+            startActivity(i);
+        });
         findViewById(R.id.btn_main_album_batch).setOnClickListener(v -> {
-            startActivity(new Intent(this, AlbumBatchActivity.class));
+            Intent i = new Intent(this, AlbumBatchActivity.class);
+            i.putExtra(AlbumBatchActivity.EXTRA_MODE, AlbumBatchActivity.MODE_NORMALIZE);
+            startActivity(i);
         });
 
         findViewById(R.id.btn_main_apri_studio).setOnClickListener(v -> {
@@ -320,8 +328,8 @@ public class MainActivity extends Activity {
                                 scan.lufs, scan.truePeakDb, NormalizzazioneStudioActivity.EQ_PRESET_NAMES[activeEqPresetIndex]
                         ));
                     });
-                } catch (Exception ignored) {
-                    mainHandler.post(() -> txtStatoDsp.setText("DSP: Pronto"));
+                } catch (Throwable ignored) {
+                    mainHandler.post(() -> txtStatoDsp.setText("DSP: Pronto (misura non riuscita)"));
                 }
             });
             btnPlayPause.setText("RIPRODUCI");

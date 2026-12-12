@@ -567,8 +567,8 @@ public class NormalizzazioneStudioActivity extends Activity {
                     refreshUiValues();
                     applyDspParameters();
                 });
-            } catch (Exception e) {
-                mainHandler.post(() -> txtDettagliFile.setText("Pronto per anteprima DSP e rinomina"));
+            } catch (Throwable e) {
+                mainHandler.post(() -> txtDettagliFile.setText("Misura non riuscita: pronto per anteprima e rinomina"));
             }
         });
     }
