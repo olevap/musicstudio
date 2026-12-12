@@ -139,8 +139,60 @@ public final class VolumeScan {
         void frames(float[] x, int n) throws Exception;
     }
 
-    /** Decodifica il primo flusso audio in float interlacciati (PCM 16 bit o float). */
+    /**
+     * Decodifica in float interlacciati: prima FFmpeg (più formati: WMA, APE, ALAC, WavPack, DSD…),
+     * se non disponibile o se fallisce si usa il decoder di Android.
+     */
     static void decode(Context c, Uri uri, Pcm out, Progress p) throws Exception {
+        if (NativeLib.LOADED) {
+            String err = decodeNative(c, uri, out, p, 0);
+            if (err == null) return;
+            android.util.Log.w("VolumeScan", "FFmpeg: " + err + " → decoder di Android");
+        }
+        decodeAndroid(c, uri, out, p);
+    }
+
+    /** null = riuscito; altrimenti il motivo del fallimento (si può ripiegare su Android). Le interruzioni sono eccezioni. */
+    static String decodeNative(Context c, Uri uri, Pcm out, Progress p, int maxSeconds) throws Exception {
+        try (android.os.ParcelFileDescriptor pfd = c.getContentResolver().openFileDescriptor(uri, "r")) {
+            if (pfd == null) return "file non apribile";
+            final Exception[] fail = {null};
+            final long[] info = {0, 0, 0}; // durata ms, frequenza, frame
+            final float[] last = {-1};
+            String r = NativeLib.decode(pfd.getFd(), new NativeLib.PcmSink() {
+                public boolean format(int fs, int ch, long durMs) {
+                    try { out.format(fs, ch); info[0] = durMs; info[1] = fs; info[2] = 0; return true; }
+                    catch (Exception e) { fail[0] = e; return false; }
+                }
+
+                public boolean pcm(float[] d, int n) {
+                    try {
+                        out.frames(d, n);
+                        info[2] += n;
+                        if (p != null && info[0] > 0 && info[1] > 0) {
+                            float f = Math.min(1f, info[2] * 1000f / info[1] / info[0]);
+                            if (f - last[0] >= 0.01f) {
+                                last[0] = f;
+                                if (!p.update(f)) { fail[0] = new Exception("Interrotto"); return false; }
+                            }
+                        }
+                        return true;
+                    } catch (Exception e) {
+                        fail[0] = e;
+                        return false;
+                    }
+                }
+            }, maxSeconds);
+            if (fail[0] != null) throw fail[0];
+            return r;
+        } catch (Exception e) {
+            throw e;
+        } catch (Throwable t) {
+            return String.valueOf(t);
+        }
+    }
+
+    static void decodeAndroid(Context c, Uri uri, Pcm out, Progress p) throws Exception {
         MediaExtractor ex = new MediaExtractor();
         MediaCodec codec = null;
         try {

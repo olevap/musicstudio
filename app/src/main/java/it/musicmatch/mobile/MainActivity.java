@@ -59,6 +59,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         DspUi.edgeToEdge(this);
+        TextView engine = findViewById(R.id.txt_main_engine);
+        engine.setText(NativeLib.LOADED ? "FFmpeg • LAME • FLAC • TagLib • Chromaprint • Ready" : "Media3 ExoPlayer 1.6.1 Engine • Ready");
+        engine.setOnClickListener(v -> Toast.makeText(this, NativeLib.describe(), Toast.LENGTH_LONG).show());
 
         txtStatoBrano = findViewById(R.id.txt_main_brano);
         txtStatoDsp = findViewById(R.id.txt_main_dsp);

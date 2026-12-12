@@ -357,6 +357,52 @@
                         android:progressBackgroundTint="#28333F"
                         android:progressTint="#29E7FF"
                         android:thumbTint="#29E7FF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Formato dei master"
+                        android:textColor="#8B99A8"
+                        android:textSize="11sp" />
+
+                    <RadioGroup
+                        android:id="@+id/radio_batch_format"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <RadioButton
+                            android:id="@+id/rb_fmt_m4a"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:buttonTint="#29E7FF"
+                            android:checked="true"
+                            android:text="M4A AAC"
+                            android:textColor="#F0F4F8"
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_fmt_mp3"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:buttonTint="#29E7FF"
+                            android:text="MP3 320"
+                            android:textColor="#F0F4F8"
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_fmt_flac"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:buttonTint="#29E7FF"
+                            android:text="FLAC 24 bit"
+                            android:textColor="#F0F4F8"
+                            android:textSize="12sp" />
+                    </RadioGroup>
                 </LinearLayout>
 
                 <LinearLayout

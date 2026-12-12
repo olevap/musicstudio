@@ -8,3 +8,6 @@
 /captures/
 .externalNativeBuild/
 .cxx/
+build-deps/
+app/src/main/cpp/deps/
+app/.cxx/

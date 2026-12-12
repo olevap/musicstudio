@@ -318,7 +318,20 @@ public class NormalizzazioneStudioActivity extends Activity {
             }
             executeNormalizationAndRename();
         });
-        btnRenderFile.setOnClickListener(v -> executePhysicalRender());
+        btnRenderFile.setOnClickListener(v -> {
+            if (currentUri == null) { Toast.makeText(this, "Seleziona prima un file audio locale", Toast.LENGTH_SHORT).show(); return; }
+            String[] labels = {"M4A AAC 256 kbps", "MP3 320 kbps (LAME)", "FLAC 24 bit (lossless)"};
+            new android.app.AlertDialog.Builder(this).setTitle("Formato del master")
+                    .setItems(labels, (d, i) -> {
+                        int f = i == 1 ? OfflineRender.MP3 : i == 2 ? OfflineRender.FLAC : OfflineRender.M4A;
+                        if (f != OfflineRender.M4A && !OfflineRender.available()) {
+                            Toast.makeText(this, "MP3/FLAC non disponibili su questo dispositivo: uso M4A", Toast.LENGTH_LONG).show();
+                            f = OfflineRender.M4A;
+                        }
+                        executePhysicalRender(f);
+                    }).show();
+        });
+        findViewById(R.id.btn_riconosci).setOnClickListener(v -> executeRecognize());
     }
 
     private void executeAutoMetadataLookup() {
@@ -366,7 +379,63 @@ public class NormalizzazioneStudioActivity extends Activity {
         });
     }
 
-    private void executePhysicalRender() {
+    private void executeRecognize() {
+        if (currentUri == null) { Toast.makeText(this, "Seleziona prima un brano", Toast.LENGTH_SHORT).show(); return; }
+        if (!NativeLib.LOADED) { Toast.makeText(this, "Riconoscimento non disponibile su questo dispositivo", Toast.LENGTH_LONG).show(); return; }
+        final String key = getSharedPreferences("acoustid", 0).getString("key", "");
+        if (key.isEmpty()) { askAcoustIdKey(); return; }
+        final Button b = findViewById(R.id.btn_riconosci);
+        b.setEnabled(false);
+        b.setText("ASCOLTO…");
+        final Uri uri = currentUri;
+        ioExecutor.execute(() -> {
+            String msg;
+            try {
+                // impronta calcolata sul telefono; il confronto online è l'ultima fase, con tempo massimo
+                final AcoustId.Print p = AcoustId.fingerprint(this, uri);
+                mainHandler.post(() -> b.setText("RICERCA…"));
+                final AcoustId.Match m = NetGuard.call(this, () -> AcoustId.lookup(key, p), 12000);
+                mainHandler.post(() -> {
+                    boolean tc = switchTitleCase.isChecked();
+                    if (!m.artist.isEmpty()) edtArtista.setText(AggressiveRenamer.sanitizeAggressive(m.artist, tc));
+                    if (!m.title.isEmpty()) edtTitolo.setText(AggressiveRenamer.sanitizeAggressive(m.title, tc));
+                    if (!m.album.isEmpty()) edtAlbum.setText(AggressiveRenamer.sanitizeAggressive(m.album, true));
+                    updateRenamePreview();
+                });
+                msg = String.format(Locale.ITALY, "Riconosciuto (affidabilità %.0f%%)", m.score * 100);
+            } catch (Exception e) {
+                String em = e.getMessage() == null ? "Riconoscimento non riuscito" : e.getMessage();
+                msg = em + " — restano i dati locali";
+            }
+            final String text = msg;
+            mainHandler.post(() -> {
+                b.setEnabled(true);
+                b.setText("RICONOSCI");
+                Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    private void askAcoustIdKey() {
+        final EditText input = new EditText(this);
+        input.setHint("Chiave applicazione AcoustID");
+        input.setSingleLine();
+        input.setPadding(36, 28, 36, 28);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Riconoscimento dall'audio")
+                .setMessage("L'impronta del brano si calcola sul telefono. Per confrontarla con l'archivio AcoustID serve una chiave gratuita: registra un'applicazione su acoustid.org/new-application e incollala qui.")
+                .setView(input)
+                .setPositiveButton("SALVA", (d, w) -> {
+                    String k = input.getText().toString().trim();
+                    if (k.isEmpty()) return;
+                    getSharedPreferences("acoustid", 0).edit().putString("key", k).apply();
+                    executeRecognize();
+                })
+                .setNegativeButton("ANNULLA", null)
+                .show();
+    }
+
+    private void executePhysicalRender(final int format) {
         if (currentUri == null) {
             Toast.makeText(this, "Seleziona prima un file audio locale", Toast.LENGTH_SHORT).show();
             return;
@@ -385,19 +454,22 @@ public class NormalizzazioneStudioActivity extends Activity {
 
         ioExecutor.execute(() -> {
             try {
-                ExportStore.Saved rendered = AudioExportEngine.renderNormalizedAudio(
+                ExportStore.Saved rendered = format == OfflineRender.M4A
+                        ? AudioExportEngine.renderNormalizedAudio(
                         this, currentUri, outBase, null, gainDb, truePeakMax, lim, eq,
-                        a, t, alb, 0, 0, fetchedCoverBytes, targetLufs
-                );
+                        a, t, alb, 0, 0, fetchedCoverBytes, targetLufs)
+                        : OfflineRender.render(this, currentUri, outBase, null, gainDb, truePeakMax, lim, eq, format,
+                        TagWriter.fields(t, a, alb, "", "", 0, 0, String.format(Locale.US, "MusicStudio %s %.1f LUFS (%+.1f dB)", BuildInfo.VERSION, targetLufs, gainDb)),
+                        fetchedCoverBytes, null);
                 mainHandler.post(() -> {
                     btnRenderFile.setEnabled(true);
-                    btnRenderFile.setText("ESPORTA FILE MASTER (.M4A)");
+                    btnRenderFile.setText("ESPORTA FILE MASTER (M4A • MP3 • FLAC)");
                     Toast.makeText(this, "Master salvato in " + rendered.location, Toast.LENGTH_LONG).show();
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
                     btnRenderFile.setEnabled(true);
-                    btnRenderFile.setText("ESPORTA FILE MASTER (.M4A)");
+                    btnRenderFile.setText("ESPORTA FILE MASTER (M4A • MP3 • FLAC)");
                     Toast.makeText(this, "Errore render: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }

@@ -245,7 +245,10 @@ public final class AudioExportEngine {
         }
         if (errorRef.get() != null) throw errorRef.get();
 
-        try {
+        boolean tagged = TagWriter.write(outFile, TagWriter.fields(title, artist, album, "", "", trackNum, totalTracks,
+                String.format(Locale.US, "MusicStudio %s Rendered %.1f LUFS (Gain %+.1f dB)", BuildInfo.VERSION, targetLufs, gainDb)),
+                coverJpegBytes, TagWriter.mimeOf(coverJpegBytes));
+        if (!tagged) try {
             AggressiveRenamer.initTags();
             AudioFile af = AudioFileIO.read(outFile);
             Tag tag = af.getTagOrCreateAndSetDefault();

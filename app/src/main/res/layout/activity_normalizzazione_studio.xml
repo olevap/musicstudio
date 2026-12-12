@@ -31,7 +31,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Studio Mastering v2.6.8"
+                android:text="Studio Mastering v2.8.0"
                 android:textColor="#F0F4F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
@@ -131,11 +131,22 @@
                         android:textStyle="bold" />
 
                     <Button
-            style="@style/DspButton.Dark"
+                        android:id="@+id/btn_riconosci"
+                        style="@style/DspButton.Dark"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="6dp"
+                        android:text="RICONOSCI"
+                        android:textColor="#FFB74D"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        style="@style/DspButton.Dark"
                         android:id="@+id/btn_auto_tag"
                         android:layout_width="wrap_content"
                         android:layout_height="34dp"
-                        android:text="AUTO-TAG + COVER"
+                        android:text="AUTO-TAG"
                         android:textColor="#29E7FF"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -511,7 +522,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="10dp"
-                    android:text="ESPORTA FILE MASTER (.M4A)"
+                    android:text="ESPORTA FILE MASTER (M4A • MP3 • FLAC)"
                     android:textColor="#FFB74D"
                     android:textSize="12sp"
                     android:textStyle="bold" />

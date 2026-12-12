@@ -210,6 +210,12 @@ public final class AggressiveRenamer {
         if (newBaseName.isEmpty()) newBaseName = "Traccia_Normalizzata";
         String targetFileName = newBaseName + ext;
 
+        // TagLib: tag scritti sul posto senza copiare il file; se non riesce si usa jaudiotagger
+        if (writeTags && TagWriter.write(context, sourceUri, origName,
+                TagWriter.fields(title, artist, album, "", "", 0, 0, String.format(Locale.US, "MusicStudio %s Normalized %.1f LUFS", BuildInfo.VERSION, targetLufs)),
+                coverJpegBytes, TagWriter.mimeOf(coverJpegBytes))) {
+            writeTags = false;
+        }
         if (writeTags) {
             initTags();
             File tempFile = new File(context.getCacheDir(), "tag_tmp_" + System.currentTimeMillis() + ext);

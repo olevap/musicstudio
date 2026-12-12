@@ -7,6 +7,9 @@ on:
 permissions:
   contents: write
 
+env:
+  NDK_VERSION: 27.2.12479018
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,11 +23,23 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Android SDK
+      - name: Android SDK, NDK e CMake
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;$NDK_VERSION" "cmake;3.22.1" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Cache librerie native
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/cpp/deps
+          key: native-deps-${{ env.NDK_VERSION }}-${{ hashFiles('tools/build_native_deps.sh', 'tools/lame/**') }}
+
+      - name: Compila librerie native (FFmpeg, LAME, FLAC, TagLib, Chromaprint)
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: bash tools/build_native_deps.sh 2>&1 | tee native-deps.log
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,18 +50,30 @@ jobs:
         run: sh tests/run.sh
 
       - name: Compila APK Debug
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee gradle-build.log; test ${PIPESTATUS[0]} -eq 0
 
       - name: Prepara APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.6.8.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.8.0.apk
 
       - name: Carica artefatto APK
         uses: actions/upload-artifact@v4
         with:
-          name: MusicStudio-2.6.8-APK
-          path: MusicStudio-2.6.8.apk
+          name: MusicStudio-2.8.0-APK
+          path: MusicStudio-2.8.0.apk
 
       - name: Pubblica release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.6.8-build-${{ github.run_number }}" MusicStudio-2.6.8.apk --target "${{ github.sha }}" --title "MusicStudio 2.6.8 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."
+        run: gh release create "v2.8.0-build-${{ github.run_number }}" MusicStudio-2.8.0.apk --target "${{ github.sha }}" --title "MusicStudio 2.8.0 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."
+
+      - name: Pubblica i log in caso di errore
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p logs
+          cp native-deps.log gradle-build.log logs/ 2>/dev/null || true
+          cp build-deps/work/*.log logs/ 2>/dev/null || true
+          find app/.cxx -name "*.log" -exec cp {} logs/ \; 2>/dev/null || true
+          tar -czf logs-${{ github.run_number }}.tar.gz logs
+          gh release create "log-${{ github.run_number }}" logs-${{ github.run_number }}.tar.gz --target "${{ github.sha }}" --prerelease --title "Log build ${{ github.run_number }}" --notes "Log di una build fallita."

@@ -248,6 +248,11 @@ public class AlbumBatchActivity extends Activity {
         adapter = new BatchAdapter();
         listTracce.setAdapter(adapter);
         txtLegenda.setTextColor(MUTED);
+        if (!OfflineRender.available()) {
+            findViewById(R.id.rb_fmt_mp3).setEnabled(false);
+            findViewById(R.id.rb_fmt_flac).setEnabled(false);
+        }
+        ((RadioGroup) findViewById(R.id.radio_batch_format)).setOnCheckedChangeListener((g, id) -> { adapter.notifyDataSetChanged(); if (step == 3) updateSummary(); });
     }
 
     private void configureMode() {
@@ -370,8 +375,15 @@ public class AlbumBatchActivity extends Activity {
         updateHeader();
     }
 
+    private int masterFormat() {
+        RadioGroup g = findViewById(R.id.radio_batch_format);
+        int id = g.getCheckedRadioButtonId();
+        return id == R.id.rb_fmt_mp3 ? OfflineRender.MP3 : id == R.id.rb_fmt_flac ? OfflineRender.FLAC : OfflineRender.M4A;
+    }
+
     private String masterName(BatchTrackItem it) {
-        return it.proposedName.replaceFirst("\\.[^.]+$", "") + ".m4a";
+        int f = masterFormat();
+        return it.proposedName.replaceFirst("\\.[^.]+$", "") + (f == OfflineRender.MP3 ? ".mp3" : f == OfflineRender.FLAC ? ".flac" : ".m4a");
     }
 
     private void updateNav() {
@@ -895,7 +907,7 @@ public class AlbumBatchActivity extends Activity {
         if (normalize)
             txtRiepilogo.setText(sel + " brani in " + a.size() + " album\n"
                     + "Loudness: " + (albumModeUnified ? "Album Gain" : "traccia per traccia") + String.format(Locale.ITALY, ", obiettivo %.1f LUFS", targetLufs) + "\n"
-                    + "Uscita: master M4A in Musica/MusicStudio + playlist .m3u8 + report CSV\n"
+                    + "Uscita: master " + OfflineRender.label(masterFormat()) + " in Musica/MusicStudio + playlist .m3u8 + report CSV\n"
                     + "Numerazione nei nomi: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + " • Originali: non modificati\n"
                     + (missing > 0 ? "Misure LUFS: mancano " + missing + " brani" : "Misure LUFS: pronte"));
         else
@@ -962,6 +974,7 @@ public class AlbumBatchActivity extends Activity {
         final boolean doTags = !normalize && switchTag.isChecked() && allowWrite;
         final boolean doRenderM4a = normalize;
         final boolean useWeb = doTags && switchWeb.isChecked();
+        final int outFormat = masterFormat();
         final int totalTracks = total;
         final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>(), years = new LinkedHashMap<>();
         for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); years.put(key, albumYearFor(key)); }
@@ -1024,11 +1037,15 @@ public class AlbumBatchActivity extends Activity {
                         String trackArtist = !albumArtist.isEmpty() ? albumArtist : item.tagArtist;
                         String exportedFileName = item.proposedName;
                         if (doRenderM4a) {
-                            ExportStore.Saved rendered = AudioExportEngine.renderNormalizedAudio(
+                            ExportStore.Saved rendered = outFormat == OfflineRender.M4A
+                                    ? AudioExportEngine.renderNormalizedAudio(
                                     this, item.uri, baseName, folderSub,
                                     item.computedGainDb, -1.0, true, 0,
                                     trackArtist, item.tagTitle, albumName,
-                                    trackNum, list.size(), null, targetLufs);
+                                    trackNum, list.size(), null, targetLufs)
+                                    : OfflineRender.render(this, item.uri, baseName, folderSub, item.computedGainDb, -1.0, true, 0, outFormat,
+                                    TagWriter.fields(item.tagTitle, trackArtist, albumName, albumArtist, years.get(key), trackNum, list.size(),
+                                            String.format(Locale.US, "MusicStudio %s %.1f LUFS (%+.1f dB)", BuildInfo.VERSION, targetLufs, item.computedGainDb)), null, null);
                             exportedFileName = rendered.name;
                             exportLocation = rendered.location.substring(0, rendered.location.length() - rendered.name.length());
                         }
@@ -1175,6 +1192,19 @@ public class AlbumBatchActivity extends Activity {
         return new AlbumInfo(title, artist, year, display);
     }
     private void writeAlbumTags(BatchTrackItem item, String albumName, String albumArtist, String year, int trackNum, int totalTracks) {
+        // TagLib: scrittura sul posto, senza copiare il file; se non riesce si usa jaudiotagger
+        String[] cur = TagWriter.read(this, item.uri, item.originalName);
+        if (cur != null) {
+            String[] f = TagWriter.fields(
+                    cur[0] == null || cur[0].isEmpty() ? item.tagTitle : "",
+                    cur[1] == null || cur[1].isEmpty() ? (albumArtist.isEmpty() ? item.tagArtist : albumArtist) : "",
+                    albumName, albumArtist, year != null && (cur[4] == null || cur[4].isEmpty()) ? year : "",
+                    trackNum, totalTracks, "MusicStudio " + BuildInfo.VERSION);
+            if (TagWriter.write(this, item.uri, item.originalName, f, null, null)) {
+                VolumeScan.invalidateCache(item.uri);
+                return;
+            }
+        }
         AggressiveRenamer.initTags();
         int dot = item.originalName.lastIndexOf('.');
         String ext = dot > 0 ? item.originalName.substring(dot).toLowerCase(Locale.ROOT) : ".mp3";
