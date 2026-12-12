@@ -172,7 +172,7 @@ public class AlbumBatchActivity extends Activity {
     private long lastResultId = 0;
     private String currentMeasured = null;
     private boolean notifyAsked = false;
-    private Switch switchTag;
+    private Switch switchTag, switchWeb;
 
     private final List<BatchTrackItem> items = new ArrayList<>();
     private final Map<String, Double> albumAverages = new LinkedHashMap<>();
@@ -252,6 +252,8 @@ public class AlbumBatchActivity extends Activity {
 
     private void configureMode() {
         switchTag = findViewById(R.id.switch_batch_tag);
+        switchWeb = findViewById(R.id.switch_batch_web);
+        switchWeb.setVisibility(normalize ? View.GONE : View.VISIBLE);
         ((TextView) findViewById(R.id.txt_batch_titolo)).setText(normalize ? "Normalizzazione audio" : "Organizza e rinomina");
         findViewById(R.id.card_loudness).setVisibility(normalize ? View.VISIBLE : View.GONE);
         switchRinominaBatch.setVisibility(normalize ? View.GONE : View.VISIBLE);
@@ -900,6 +902,7 @@ public class AlbumBatchActivity extends Activity {
             txtRiepilogo.setText(sel + " brani in " + a.size() + " album\n"
                     + "Rinomina dei file: " + (switchRinominaBatch.isChecked() ? "sì" : "no") + " • Numerazione: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + "\n"
                     + "Tag artista/album/numero/anno: " + (switchTag.isChecked() ? "sì" : "no") + "\n"
+                    + "Dati: prima quelli locali (tag, nomi, cartelle)" + (switchTag.isChecked() && switchWeb.isChecked() ? "; web solo per i mancanti, poi si resta sul locale" : "") + "\n"
                     + "Audio: non toccato (la normalizzazione è una sezione a parte)");
         if (!running && !finished) {
             cntTodo.setText("● " + sel + " da fare");
@@ -958,6 +961,7 @@ public class AlbumBatchActivity extends Activity {
         final boolean doRename = !normalize && switchRinominaBatch.isChecked() && allowWrite;
         final boolean doTags = !normalize && switchTag.isChecked() && allowWrite;
         final boolean doRenderM4a = normalize;
+        final boolean useWeb = doTags && switchWeb.isChecked();
         final int totalTracks = total;
         final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>(), years = new LinkedHashMap<>();
         for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); years.put(key, albumYearFor(key)); }
@@ -976,6 +980,8 @@ public class AlbumBatchActivity extends Activity {
 
         batchExecutor.execute(() -> {
             int okCount = 0, errCount = 0, done = 0, albumIndex = 0;
+            int webOk = 0, webMiss = 0, webFails = 0;
+            boolean webDead = false;
             StringBuilder csv = new StringBuilder("Album;Traccia;File_Originale;File_Finale;LUFS_Iniziale;Guadagno_dB;Target_LUFS\n");
             StringBuilder places = new StringBuilder();
             for (Map.Entry<String, List<BatchTrackItem>> group : groups.entrySet()) {
@@ -983,6 +989,23 @@ public class AlbumBatchActivity extends Activity {
                 String key = group.getKey();
                 List<BatchTrackItem> list = group.getValue();
                 String albumName = names.get(key), albumArtist = artists.get(key);
+                final String albumLabel0 = groups.size() > 1 ? "Album " + albumIndex + "/" + groups.size() + " • " : "";
+                // ultima fase: il web completa solo artista e anno mancanti; dopo 2 mancate risposte non si riprova
+                if (useWeb && !webDead && !albumName.isEmpty() && (albumArtist.isEmpty() || years.get(key).isEmpty())) {
+                    mainHandler.post(() -> txtFase.setText(albumLabel0 + "Ultima fase: dati mancanti dal web…"));
+                    try {
+                        final String qa = albumArtist, qt = albumName;
+                        MetadataLookupEngine.ReleaseInfo ri = NetGuard.call(this, () -> MetadataLookupEngine.searchRelease(qa, qt), 9000);
+                        if (albumArtist.isEmpty() && !ri.artist.isEmpty()) { albumArtist = ri.artist; artists.put(key, albumArtist); }
+                        if (years.get(key).isEmpty() && !ri.year.isEmpty()) years.put(key, ri.year);
+                        webOk++;
+                        webFails = 0;
+                        Thread.sleep(1100); // MusicBrainz: al massimo una richiesta al secondo
+                    } catch (Throwable e) {
+                        webMiss++;
+                        if (++webFails >= 2) webDead = true;
+                    }
+                }
                 String folderSub = !albumName.isEmpty() ? (albumArtist.isEmpty() ? albumName : albumArtist + " - " + albumName) : "Album_Normalizzato";
                 StringBuilder m3u = new StringBuilder("#EXTM3U\n");
                 String exportLocation = "";
@@ -1067,6 +1090,8 @@ public class AlbumBatchActivity extends Activity {
             } catch (Exception e) {
                 places.append("\nReport non salvato");
             }
+            if (useWeb) places.append(webDead ? "\nWeb non disponibile: usati i dati locali" : webOk + webMiss > 0
+                    ? "\nWeb: " + webOk + " album completati, " + webMiss + " con soli dati locali" : "\nDati locali sufficienti: web non usato");
             final int finalOk = okCount, finalErr = errCount, albumsDone = groups.size();
             final String where = places.toString();
             mainHandler.post(() -> {

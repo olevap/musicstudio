@@ -97,8 +97,8 @@ public final class SpotifyBridge {
                 URL apiUrl = new URL("https://api.spotify.com/v1/tracks/" + trackId);
                 HttpURLConnection conn = (HttpURLConnection) apiUrl.openConnection();
                 conn.setRequestProperty("Authorization", "Bearer " + accessToken.trim());
-                conn.setConnectTimeout(6000);
-                conn.setReadTimeout(6000);
+                conn.setConnectTimeout(4000);
+                conn.setReadTimeout(5000);
                 if (conn.getResponseCode() == 200) {
                     String jsonStr = readAll(conn);
                     JSONObject obj = new JSONObject(jsonStr);
@@ -119,8 +119,8 @@ public final class SpotifyBridge {
             String oembedEndpoint = "https://open.spotify.com/oembed?url=" + URLEncoder.encode(webUrl, StandardCharsets.UTF_8.name());
             URL url = new URL(oembedEndpoint);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(6000);
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(5000);
             if (conn.getResponseCode() != 200) {
                 throw new Exception("Impossibile contattare Spotify (" + conn.getResponseCode() + ")");
             }

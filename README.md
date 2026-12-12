@@ -1,6 +1,11 @@
-# MusicStudio 2.6.7 — Mastering Suite per Android
+# MusicStudio 2.6.8 — Mastering Suite per Android
 
 Suite nativa Java/Android: misura **BS.1770-4 LUFS** con gate EBU R128, LRA e picco reale 4x, normalizzazione singola e batch per album, EQ 5 bande, rinomina dei file, tag e copertine (MusicBrainz + Cover Art Archive), lettura link **Spotify**. Grafica dal template Dark DSP in `template_kit/`.
+
+## Novità 2.6.8
+- Dati locali prima di tutto: tag del file (anche la copertina incorporata nello Studio), nomi e cartelle.
+- Web (MusicBrainz) e Spotify solo come ultima fase e con un tempo massimo (9-15 s): se non rispondono la chiamata viene chiusa e restano i dati locali; senza connessione non si prova nemmeno.
+- Organizza e rinomina: interruttore "Ultima fase: completa dal web" che riempie solo artista e anno mancanti dell'album; dopo 2 mancate risposte il web non viene più chiamato in quella elaborazione.
 
 ## Novità 2.6.7
 - Due sezioni separate nella schermata principale: "Organizza e rinomina" (nomi, numerazione, tag; nessuna analisi audio) e "Normalizzazione audio" (misura LUFS e master M4A; gli originali non vengono toccati).

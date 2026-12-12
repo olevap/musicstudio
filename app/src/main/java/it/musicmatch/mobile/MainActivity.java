@@ -255,10 +255,13 @@ public class MainActivity extends Activity {
     }
 
     private void loadFromSpotifyLink(String link) {
+        final CharSequence previousBadge = txtSorgenteBadge.getText();
         txtSorgenteBadge.setText("SORGENTE: SPOTIFY (CARICAMENTO...)");
         ioExecutor.execute(() -> {
             try {
-                SpotifyBridge.SpotifyTrackInfo info = SpotifyBridge.fetchTrackMetadata(link, spotifyAccessToken);
+                // Spotify è l'ultima fase: massimo 10 secondi, poi si resta sui dati locali
+                final String token = spotifyAccessToken;
+                SpotifyBridge.SpotifyTrackInfo info = NetGuard.call(this, () -> SpotifyBridge.fetchTrackMetadata(link, token), 10000);
                 mainHandler.post(() -> {
                     activeLocalUri = null;
                     activeSpotifyTrack = info;
@@ -278,8 +281,8 @@ public class MainActivity extends Activity {
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
-                    txtSorgenteBadge.setText("SORGENTE: ERRORE SPOTIFY");
-                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    txtSorgenteBadge.setText(previousBadge);
+                    Toast.makeText(this, "Spotify: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });
             }
         });

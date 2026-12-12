@@ -334,7 +334,8 @@ public class NormalizzazioneStudioActivity extends Activity {
 
         ioExecutor.execute(() -> {
             try {
-                MetadataLookupEngine.LookupResult res = MetadataLookupEngine.searchAndFetchCover(qArtist, qTitle);
+                // web come ultima fase: massimo 15 secondi, poi restano i dati locali
+                MetadataLookupEngine.LookupResult res = NetGuard.call(this, () -> MetadataLookupEngine.searchAndFetchCover(qArtist, qTitle), 15000);
                 mainHandler.post(() -> {
                     btnAutoTag.setEnabled(true);
                     btnAutoTag.setText("AUTO-TAG + COVER");
@@ -358,7 +359,8 @@ public class NormalizzazioneStudioActivity extends Activity {
                 mainHandler.post(() -> {
                     btnAutoTag.setEnabled(true);
                     btnAutoTag.setText("AUTO-TAG + COVER");
-                    Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    String m = e.getMessage() == null ? "Web non disponibile" : e.getMessage();
+                    Toast.makeText(this, m.contains("dati locali") ? m : m + ": restano i dati locali", Toast.LENGTH_LONG).show();
                 });
             }
         });
@@ -547,6 +549,39 @@ public class NormalizzazioneStudioActivity extends Activity {
 
         player.setMediaItem(MediaItem.fromUri(uri));
         player.prepare();
+
+        // prima fase: dati locali dai tag del file (titolo, artista, album, copertina incorporata)
+        ioExecutor.execute(() -> {
+            String[] tags = new String[3];
+            byte[] pic = null;
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(this, uri);
+                tags[0] = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST);
+                tags[1] = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE);
+                tags[2] = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM);
+                pic = r.getEmbeddedPicture();
+            } catch (Throwable ignored) {
+            } finally {
+                try { r.release(); } catch (Throwable ignored) {}
+            }
+            final byte[] cover = pic;
+            mainHandler.post(() -> {
+                if (!uri.equals(currentUri)) return;
+                boolean tc = switchTitleCase.isChecked();
+                if (tags[1] != null && !tags[1].trim().isEmpty()) {
+                    edtTitolo.setText(AggressiveRenamer.sanitizeAggressive(tags[1], tc));
+                    if (tags[0] != null && !tags[0].trim().isEmpty() && !tags[0].equals("<unknown>")) edtArtista.setText(AggressiveRenamer.sanitizeAggressive(tags[0], tc));
+                }
+                if (tags[2] != null && !tags[2].trim().isEmpty() && edtAlbum.getText().toString().trim().isEmpty())
+                    edtAlbum.setText(AggressiveRenamer.sanitizeAggressive(tags[2], true));
+                if (cover != null && cover.length > 0) {
+                    Bitmap bmp = BitmapFactory.decodeByteArray(cover, 0, cover.length);
+                    if (bmp != null) imgCoverPreview.setImageBitmap(bmp);
+                }
+                updateRenamePreview();
+            });
+        });
 
         ioExecutor.execute(() -> {
             try {

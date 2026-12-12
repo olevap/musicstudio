@@ -435,6 +435,17 @@
                         android:textSize="12sp" />
 
                     <Switch
+                        android:id="@+id/switch_batch_web"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Ultima fase: completa dal web (MusicBrainz) solo i dati mancanti; se non risponde restano quelli locali"
+                        android:textColor="#8B99A8"
+                        android:textSize="11sp" />
+
+                    <Switch
                         android:id="@+id/switch_batch_numera"
                         style="@style/DspSwitch"
                         android:layout_width="match_parent"
