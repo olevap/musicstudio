@@ -1,0 +1,550 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1318"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="14dp">
+
+        <TextView
+            android:id="@+id/btn_indietro"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="←"
+            android:textColor="#F0F4F8"
+            android:textSize="22sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Studio Mastering v2.6.3"
+                android:textColor="#F0F4F8"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="BS.1770 LUFS • EQ 5-Bande • Auto-Cover HD"
+                android:textColor="#8B99A8"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:paddingHorizontal="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Card File &amp; Copertina HD -->
+            <LinearLayout
+                android:id="@+id/card_file"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card_dsp"
+                android:gravity="center_vertical"
+                android:padding="12dp">
+
+                <ImageView
+                    android:id="@+id/img_cover_preview"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_inner_dsp"
+                    android:scaleType="centerCrop"
+                    android:src="@android:drawable/ic_media_play" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/txt_nome_file"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Seleziona un brano audio..."
+                        android:textColor="#F0F4F8"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_dettagli_file"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Tocca per caricare dalla memoria"
+                        android:textColor="#8B99A8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Scegli"
+                    android:textColor="#29E7FF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Card Rinomina Aggressiva &amp; Auto-Tag MusicBrainz -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_dsp"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="RINOMINA &amp; AUTO-COVER"
+                        android:textColor="#29E7FF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Button
+            style="@style/DspButton.Dark"
+                        android:id="@+id/btn_auto_tag"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="AUTO-TAG + COVER"
+                        android:textColor="#29E7FF"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/edt_artista"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_inner_dsp"
+                    android:hint="Artista (es. Lucio Battisti)"
+                    android:inputType="textCapWords"
+                    android:padding="10dp"
+                    android:textColor="#F0F4F8"
+                    android:textColorHint="#5A6877"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/edt_titolo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_inner_dsp"
+                    android:hint="Titolo brano pulito"
+                    android:inputType="textCapSentences"
+                    android:padding="10dp"
+                    android:textColor="#F0F4F8"
+                    android:textColorHint="#5A6877"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/edt_album"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_inner_dsp"
+                    android:hint="Album (opzionale / da Auto-Tag)"
+                    android:inputType="textCapWords"
+                    android:padding="10dp"
+                    android:textColor="#F0F4F8"
+                    android:textColorHint="#5A6877"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/txt_anteprima_nome"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="→ Traccia_Normalizzata.mp3"
+                    android:textColor="#FFB74D"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Switch
+            style="@style/DspSwitch"
+                    android:id="@+id/switch_rinomina_aggressiva"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="Rinomina file su disco, Tag ID3 e Cover"
+                    android:textColor="#8B99A8"
+                    android:textSize="12sp" />
+
+                <Switch
+            style="@style/DspSwitch"
+                    android:id="@+id/switch_title_case"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:checked="true"
+                    android:text="Forza Maiuscole Pulite + Rimozione Tag Spazzatura"
+                    android:textColor="#8B99A8"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Card Forme d'Onda -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_dsp"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="ORIGINALE"
+                        android:textColor="#FF6B5B"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/txt_lufs_orig"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="-23.6 LUFS"
+                        android:textColor="#FF6B5B"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <it.musicmatch.mobile.WaveformView
+                    android:id="@+id/wave_orig"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginVertical="6dp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="6dp"
+                    android:background="#28333F" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="NORMALIZZATA"
+                        android:textColor="#29E7FF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/txt_lufs_norm"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="-14.0 LUFS"
+                        android:textColor="#29E7FF"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <it.musicmatch.mobile.WaveformView
+                    android:id="@+id/wave_norm"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginVertical="6dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <TextView
+                        android:id="@+id/txt_guadagno"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="+9.6 dB"
+                        android:textColor="#29E7FF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/txt_picco_reale"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Picco reale max -1,0 dBTP"
+                        android:textColor="#8B99A8"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Card Controlli Target -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card_dsp"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Volume Target (Loudness BS.1770)"
+                        android:textColor="#8B99A8"
+                        android:textSize="13sp" />
+                    <TextView
+                        android:id="@+id/txt_target_val"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="-14.0 LUFS"
+                        android:textColor="#F0F4F8"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seek_target"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="8dp"
+                    android:progressBackgroundTint="#28333F"
+                android:progressTint="#29E7FF"
+                    android:thumbTint="#29E7FF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chip_streaming"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip_dsp"
+                        android:gravity="center"
+                        android:paddingVertical="6dp"
+                        android:text="Streaming (-14)"
+                        android:textColor="#29E7FF"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/chip_podcast"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip_dsp"
+                        android:gravity="center"
+                        android:paddingVertical="6dp"
+                        android:text="Podcast (-16)"
+                        android:textColor="#29E7FF"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/chip_broadcast"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip_dsp"
+                        android:gravity="center"
+                        android:paddingVertical="6dp"
+                        android:text="TV/Radio (-23)"
+                        android:textColor="#29E7FF"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_inner_dsp"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Picco Reale Max"
+                            android:textColor="#8B99A8"
+                            android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/txt_picco_box"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="-1.0 dBTP"
+                            android:textColor="#F0F4F8"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_inner_dsp"
+                        android:orientation="vertical"
+                        android:padding="10dp">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Gamma Dinamica (LRA)"
+                            android:textColor="#8B99A8"
+                            android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/txt_lra_box"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="11.0 LU"
+                            android:textColor="#F0F4F8"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Card Motore DSP Hardware + EQ 5-Bande + Esportazione Master -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="16dp"
+                android:background="@drawable/bg_card_dsp"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Motore Mastering Hardware (Media3 / AudioFX)"
+                    android:textColor="#F0F4F8"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:id="@+id/txt_eq_preset"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="EQ 5-Bande: Flat (Neutro)"
+                        android:textColor="#29E7FF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <Button
+            style="@style/DspButton.Dark"
+                        android:id="@+id/btn_cycle_eq"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:text="CAMBIA EQ"
+                        android:textColor="#F0F4F8"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <Switch
+            style="@style/DspSwitch"
+                    android:id="@+id/switch_enhancer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="Guadagno in anteprima (spento = originale, per il confronto A/B)"
+                    android:textColor="#8B99A8"
+                    android:textSize="12sp" />
+
+                <Switch
+            style="@style/DspSwitch"
+                    android:id="@+id/switch_limiter"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:checked="true"
+                    android:text="Limitatore Anti-Clipping (-1.0 dBTP)"
+                    android:textColor="#8B99A8"
+                    android:textSize="12sp" />
+
+                <Button
+            style="@style/DspButton.Amber"
+                    android:id="@+id/btn_render_file"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="10dp"
+                    android:text="ESPORTA FILE MASTER (.M4A)"
+                    android:textColor="#FFB74D"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0E1318"
+        android:padding="14dp">
+
+        <Button
+            style="@style/DspButton.Dark"
+            android:id="@+id/btn_anteprima"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:text="ANTEPRIMA"
+            android:textColor="#F0F4F8"
+            android:textStyle="bold" />
+
+        <Button
+            style="@style/DspButton.Cyan"
+            android:id="@+id/btn_applica"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1.3"
+            android:text="APPLICA E RINOMINA"
+            android:textColor="#0E1318"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

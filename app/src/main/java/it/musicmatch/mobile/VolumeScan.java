@@ -1,7 +1,156 @@
 package it.musicmatch.mobile;
-import android.content.Context;import android.net.Uri;import android.media.*;import java.nio.*;
-/** Unweighted RMS of decoded PCM, up to 60 seconds. Not BS.1770/LUFS. */
+
+import android.content.Context;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.net.Uri;
+import android.util.LruCache;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+/**
+ * Analisi BS.1770-4 / EBU R128 sull'intero brano (vedi LoudMeter):
+ * filtro K per canale, blocchi 400 ms con gate assoluto e relativo, LRA,
+ * picco reale con sovracampionamento 4x. Cache LRU per non ridecodificare.
+ */
 public final class VolumeScan {
- public static double read(Context c,Uri uri)throws Exception{
- MediaExtractor ex=new MediaExtractor();MediaCodec codec=null;try{ex.setDataSource(c,uri,null);MediaFormat f=null;for(int i=0;i<ex.getTrackCount();i++){MediaFormat x=ex.getTrackFormat(i);if(x.getString(MediaFormat.KEY_MIME).startsWith("audio/")){f=x;ex.selectTrack(i);break;}}if(f==null)throw new Exception("Nessun audio");codec=MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME));codec.configure(f,null,null,0);codec.start();boolean eos=false,done=false;long count=0;double sum=0;MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();long deadline=System.nanoTime()+90_000_000_000L;while(!done&&System.nanoTime()<deadline){if(!eos){int i=codec.dequeueInputBuffer(5000);if(i>=0){ByteBuffer b=codec.getInputBuffer(i);int n=ex.readSampleData(b,0);if(n<0||ex.getSampleTime()>=60_000_000L){codec.queueInputBuffer(i,0,0,0,4);eos=true;}else{codec.queueInputBuffer(i,0,n,ex.getSampleTime(),0);ex.advance();}}}int o=codec.dequeueOutputBuffer(info,5000);if(o==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED){MediaFormat fmt=codec.getOutputFormat();if(fmt.containsKey(MediaFormat.KEY_PCM_ENCODING)&&fmt.getInteger(MediaFormat.KEY_PCM_ENCODING)!=2)throw new Exception("PCM non supportato");}else if(o>=0){ByteBuffer b=codec.getOutputBuffer(o).duplicate().order(ByteOrder.LITTLE_ENDIAN);b.position(info.offset);b.limit(info.offset+info.size);while(b.remaining()>=2){double x=b.getShort()/32768.0;sum+=x*x;count++;}done=(info.flags&4)!=0;codec.releaseOutputBuffer(o,false);}}if(!done||count==0)throw new Exception("Analisi incompleta");return 10*Math.log10(Math.max(1e-12,sum/count));}finally{if(codec!=null)codec.release();ex.release();}}
+
+    public static final class ScanResult {
+        public final double lufs;
+        public final double truePeakDb;
+        public final double samplePeakDb;
+        public final double lra;
+        public final double maxShortTerm;
+        public final int sampleRate;
+        public final int channels;
+        public final long durationMs;
+        public final float[] waveformPeaks;
+
+        public ScanResult(LoudMeter.Stats s, float[] peaks) {
+            this.lufs = s.integrated;
+            this.truePeakDb = s.truePeak;
+            this.samplePeakDb = s.samplePeak;
+            this.lra = s.lra;
+            this.maxShortTerm = s.maxShort;
+            this.sampleRate = s.sampleRate;
+            this.channels = s.channels;
+            this.durationMs = (long) (s.seconds() * 1000);
+            this.waveformPeaks = peaks;
+        }
+    }
+
+    public interface Progress { boolean update(float fraction); }
+
+    private static final int BINS = 48;
+    private static final LruCache<String, ScanResult> SCAN_CACHE = new LruCache<>(64);
+
+    public static void invalidateCache(Uri uri) {
+        if (uri != null) SCAN_CACHE.remove(uri.toString());
+    }
+
+    public static double read(Context c, Uri uri) throws Exception {
+        return analyze(c, uri).lufs;
+    }
+
+    public static ScanResult analyze(Context c, Uri uri) throws Exception {
+        if (uri == null) throw new Exception("URI audio nullo");
+        ScanResult cached = SCAN_CACHE.get(uri.toString());
+        if (cached != null) return cached;
+        LoudMeter[] meter = new LoudMeter[1];
+        decode(c, uri, new Pcm() {
+            public void format(int fs, int ch) { meter[0] = new LoudMeter(fs, ch); }
+            public void frames(float[] x, int n) { meter[0].push(x, n); }
+        }, null);
+        if (meter[0] == null) throw new Exception("Analisi audio vuota");
+        LoudMeter.Stats s = meter[0].finish(BINS);
+        float[] peaks = new float[BINS];
+        for (int i = 0; i < BINS; i++) {
+            float v = s.envelope.length == 0 ? 0 : s.envelope[Math.min(s.envelope.length - 1, i * s.envelope.length / BINS)];
+            peaks[i] = Math.max(0.05f, Math.min(1f, v));
+        }
+        ScanResult res = new ScanResult(s, peaks);
+        SCAN_CACHE.put(uri.toString(), res);
+        return res;
+    }
+
+    interface Pcm {
+        void format(int sampleRate, int channels) throws Exception;
+        void frames(float[] x, int n) throws Exception;
+    }
+
+    /** Decodifica il primo flusso audio in float interlacciati (PCM 16 bit o float). */
+    static void decode(Context c, Uri uri, Pcm out, Progress p) throws Exception {
+        MediaExtractor ex = new MediaExtractor();
+        MediaCodec codec = null;
+        try {
+            ex.setDataSource(c, uri, null);
+            MediaFormat f = null;
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat x = ex.getTrackFormat(i);
+                String mime = x.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) { f = x; ex.selectTrack(i); break; }
+            }
+            if (f == null) throw new Exception("Nessuna traccia audio trovata");
+            long duration = f.containsKey(MediaFormat.KEY_DURATION) ? f.getLong(MediaFormat.KEY_DURATION) : 0;
+            codec = MediaCodec.createDecoderByType(f.getString(MediaFormat.KEY_MIME));
+            codec.configure(f, null, null, 0);
+            codec.start();
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            boolean eos = false, done = false, announced = false;
+            int encoding = 2, ch = 1, idle = 0;
+            float[] buf = new float[0];
+            float last = -1;
+            while (!done) {
+                if (!eos) {
+                    int i = codec.dequeueInputBuffer(5000);
+                    if (i >= 0) {
+                        ByteBuffer b = codec.getInputBuffer(i);
+                        int n = b == null ? -1 : ex.readSampleData(b, 0);
+                        if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); eos = true; }
+                        else { codec.queueInputBuffer(i, 0, n, ex.getSampleTime(), 0); ex.advance(); }
+                    }
+                }
+                int o = codec.dequeueOutputBuffer(info, 5000);
+                if (o == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (++idle > 4000) throw new Exception("Decodifica bloccata");
+                    continue;
+                }
+                idle = 0;
+                if (o < 0) continue;
+                if (!announced) {
+                    MediaFormat of = codec.getOutputFormat();
+                    int fs = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                    ch = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                    encoding = of.containsKey(MediaFormat.KEY_PCM_ENCODING) ? of.getInteger(MediaFormat.KEY_PCM_ENCODING) : 2;
+                    if (encoding != 2 && encoding != 4) throw new Exception("Codifica PCM non supportata");
+                    out.format(fs, ch);
+                    announced = true;
+                }
+                ByteBuffer b = codec.getOutputBuffer(o);
+                if (b != null && info.size > 0) {
+                    b = b.duplicate().order(ByteOrder.nativeOrder());
+                    b.position(info.offset);
+                    b.limit(info.offset + info.size);
+                    int n = encoding == 4 ? info.size / 4 : info.size / 2;
+                    if (buf.length < n) buf = new float[n];
+                    if (encoding == 4) b.asFloatBuffer().get(buf, 0, n);
+                    else for (int k = 0; k < n; k++) buf[k] = b.getShort() / 32768f;
+                    int frames = n / ch;
+                    if (frames > 0) out.frames(buf, frames);
+                }
+                done = (info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                codec.releaseOutputBuffer(o, false);
+                if (p != null && duration > 0) {
+                    float frac = Math.min(1f, info.presentationTimeUs / (float) duration);
+                    if (frac - last >= 0.01f || done) { last = frac; if (!p.update(frac)) throw new Exception("Interrotto"); }
+                }
+            }
+        } finally {
+            if (codec != null) try { codec.stop(); } catch (Exception ignored) {}
+            if (codec != null) codec.release();
+            ex.release();
+        }
+    }
 }

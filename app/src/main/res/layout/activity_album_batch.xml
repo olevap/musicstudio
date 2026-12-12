@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0E1318"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
+
+        <TextView
+            android:id="@+id/btn_batch_indietro"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="←"
+            android:textColor="#F0F4F8"
+            android:textSize="22sp" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Album Batch Mastering v2.6.3"
+                android:textColor="#F0F4F8"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txt_batch_stato"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Importa più file o un'intera cartella Album"
+                android:textColor="#8B99A8"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/progress_batch"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:progressTint="#29E7FF"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <Button
+            style="@style/DspButton.Dark"
+            android:id="@+id/btn_batch_add_files"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="+ SELEZIONE MULTIPLA"
+            android:textColor="#29E7FF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <Button
+            style="@style/DspButton.Dark"
+            android:id="@+id/btn_batch_add_folder"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:text="+ CARTELLA ALBUM"
+            android:textColor="#29E7FF"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_card_dsp"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edt_batch_artista"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_inner_dsp"
+                android:hint="Artista Album"
+                android:inputType="textCapWords"
+                android:padding="8dp"
+                android:textColor="#F0F4F8"
+                android:textColorHint="#5A6877"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/edt_batch_album"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_inner_dsp"
+                android:hint="Titolo Album"
+                android:inputType="textCapWords"
+                android:padding="8dp"
+                android:textColor="#F0F4F8"
+                android:textColorHint="#5A6877"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <RadioGroup
+            android:id="@+id/radio_batch_mode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rb_mode_album"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="#29E7FF"
+                android:checked="true"
+                android:text="Album Gain (Coerente)"
+                android:textColor="#F0F4F8"
+                android:textSize="11sp" />
+
+            <RadioButton
+                android:id="@+id/rb_mode_track"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="#29E7FF"
+                android:text="Traccia per Traccia"
+                android:textColor="#8B99A8"
+                android:textSize="11sp" />
+        </RadioGroup>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp">
+            <TextView
+                android:id="@+id/txt_batch_media_album"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Media Album: -- LUFS"
+                android:textColor="#FF6B5B"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/txt_batch_target_val"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="-14.0 LUFS"
+                android:textColor="#29E7FF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seek_batch_target"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:progressBackgroundTint="#28333F"
+                android:progressTint="#29E7FF"
+            android:thumbTint="#29E7FF" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <Switch
+            style="@style/DspSwitch"
+                android:id="@+id/switch_batch_rinomina"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="true"
+                android:text="Rinomina file"
+                android:textColor="#8B99A8"
+                android:textSize="11sp" />
+            <Switch
+            style="@style/DspSwitch"
+                android:id="@+id/switch_batch_numera"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="true"
+                android:text="Numera (01 - ...)"
+                android:textColor="#8B99A8"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <Switch
+            style="@style/DspSwitch"
+            android:id="@+id/switch_batch_render_m4a"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:checked="true"
+            android:text="✓ Esporta Master (.M4A) + Playlist .M3U8 + CSV"
+            android:textColor="#FFB74D"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
+
+        <TextView
+            android:id="@+id/txt_batch_conteggio"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="0 / 0 tracce selezionate"
+            android:textColor="#8B99A8"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/btn_batch_seleziona_tutti"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Seleziona / Deseleziona tutto"
+            android:textColor="#29E7FF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ListView
+        android:id="@+id/list_batch_tracce"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:divider="#1E2832"
+        android:dividerHeight="1dp"
+        android:paddingHorizontal="16dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0E1318"
+        android:padding="14dp">
+
+        <Button
+            style="@style/DspButton.Cyan"
+            android:id="@+id/btn_batch_esegui"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:text="MASTERIZZA ALBUM, ESPORTA &amp; RINOMINA"
+            android:textColor="#0E1318"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

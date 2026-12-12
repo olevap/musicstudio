@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dsp_bg_dark">#0E1318</color>
+    <color name="dsp_card_bg">#161D24</color>
+    <color name="dsp_border">#28333F</color>
+    <color name="dsp_cyan">#29E7FF</color>
+    <color name="dsp_coral">#FF6B5B</color>
+    <color name="dsp_amber">#FFB74D</color>
+    <color name="dsp_spotify">#1DB954</color>
+    <color name="dsp_text_primary">#F0F4F8</color>
+    <color name="dsp_text_secondary">#8B99A8</color>
+</resources>

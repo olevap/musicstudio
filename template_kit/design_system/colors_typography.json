@@ -1,0 +1,25 @@
+{
+  "name": "MusicStudio 2.6.2 Dark DSP Design System",
+  "colors": {
+    "background": "#0E1318",
+    "surface_card": "#161D24",
+    "border": "#28333F",
+    "accent_cyan": "#29E7FF",
+    "accent_coral": "#FF6B5B",
+    "accent_amber": "#FFB74D",
+    "accent_spotify": "#1DB954",
+    "text_primary": "#F0F4F8",
+    "text_secondary": "#8B99A8"
+  },
+  "radii": {
+    "card": "14dp",
+    "inner": "10dp",
+    "chip": "20dp"
+  },
+  "typography": {
+    "title": "22sp Bold",
+    "section_header": "11sp Bold Uppercase (#29E7FF)",
+    "body": "13sp Regular",
+    "caption": "11sp Regular"
+  }
+}

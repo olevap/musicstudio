@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/dsp_bg_dark"
+    android:orientation="vertical">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/txt_main_titolo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MusicStudio 2.6.3"
+                android:textColor="@color/dsp_text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Mastering Suite • BS.1770 LUFS • EQ 5-Bande"
+                android:textColor="@color/dsp_text_secondary"
+                android:textSize="11sp" />
+
+            <!-- Card sorgente attiva con forma d'onda -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_card_dsp"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:id="@+id/txt_main_sorgente"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.05"
+                    android:text="SORGENTE: NESSUN BRANO"
+                    android:textColor="@color/dsp_cyan"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_main_brano"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="Nessun brano caricato"
+                    android:textColor="@color/dsp_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txt_main_dsp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="DSP: Bypass (0.0 dB)"
+                    android:textColor="@color/dsp_text_secondary"
+                    android:textSize="11sp" />
+
+                <it.musicmatch.mobile.WaveformView
+                    android:id="@+id/wave_main_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btn_main_importa"
+                    style="@style/DspButton.Dark"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="FILE LOCALE" />
+
+                <Button
+                    android:id="@+id/btn_main_spotify"
+                    style="@style/DspButton.Spotify"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="LEGGI DA SPOTIFY" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btn_main_apri_studio"
+                style="@style/DspButton.Cyan"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:text="STUDIO MASTERING SINGOLO &amp; AUTO-COVER" />
+
+            <Button
+                android:id="@+id/btn_main_album_batch"
+                style="@style/DspButton.Amber"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:text="ALBUM BATCH + RENDER M4A + M3U8" />
+
+            <Button
+                android:id="@+id/btn_main_play"
+                style="@style/DspButton.Dark"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="10dp"
+                android:text="RIPRODUCI"
+                android:textColor="@color/dsp_cyan" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Dock inferiore: motore e volume di uscita -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_card_dsp"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_inner_dsp"
+            android:gravity="center"
+            android:paddingVertical="4dp"
+            android:text="Media3 ExoPlayer 1.6.1 Engine • Ready"
+            android:textColor="@color/dsp_text_primary"
+            android:textSize="10sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="VOL"
+                android:textColor="@color/dsp_text_secondary"
+                android:textSize="10sp" />
+
+            <SeekBar
+                android:id="@+id/seek_main_volume"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:max="100"
+                android:progress="85"
+                android:progressBackgroundTint="@color/dsp_border"
+                android:progressTint="@color/dsp_cyan"
+                android:thumbTint="@color/dsp_cyan" />
+
+            <TextView
+                android:id="@+id/txt_main_volume_db"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="44dp"
+                android:text="-1,4 dB"
+                android:textColor="@color/dsp_text_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
