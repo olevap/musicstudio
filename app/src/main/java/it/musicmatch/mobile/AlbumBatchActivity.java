@@ -498,6 +498,19 @@ public class AlbumBatchActivity extends Activity {
 
     private int albumCount() { return albums; }
 
+    /** Con più album, artista e titolo vengono dalle cartelle. */
+    private void updateAlbumFields() {
+        boolean multi = albums > 1;
+        edtNomeAlbum.setEnabled(!multi);
+        edtArtistaAlbum.setEnabled(!multi);
+        edtNomeAlbum.setAlpha(multi ? 0.5f : 1f);
+        edtArtistaAlbum.setAlpha(multi ? 0.5f : 1f);
+        if (multi) {
+            edtNomeAlbum.setHint("Titolo dalle cartelle");
+            edtArtistaAlbum.setHint("Artista dalle cartelle");
+        }
+    }
+
     private String displayOf(String key) {
         AlbumInfo i = albumInfo.get(key);
         return i == null ? "" : i.display;
