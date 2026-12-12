@@ -16,3 +16,8 @@
 #define LAME_LIBRARY_BUILD 1
 #define PACKAGE "lame"
 #define VERSION "3.100"
+
+#include <stdint.h>
+typedef long double ieee854_float80_t;
+typedef double ieee754_float64_t;
+typedef float ieee754_float32_t;

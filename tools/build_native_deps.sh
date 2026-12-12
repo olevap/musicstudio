@@ -36,19 +36,13 @@ cmake_dep() { # nome sorgente abi [opzioni...]
   cmake -S "$src" -B "$WORK/$name-$abi" \
     -DCMAKE_TOOLCHAIN_FILE="$TC" -DANDROID_ABI="$abi" -DANDROID_PLATFORM="android-$API" -DANDROID_STL=c++_static \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$OUT/$abi" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-    -DBUILD_SHARED_LIBS=OFF "$@" > "$WORK/$name-$abi.configure.log" 2>&1 || { tail -60 "$WORK/$name-$abi.configure.log"; exit 1; }
-  cmake --build "$WORK/$name-$abi" -j "$JOBS" > "$WORK/$name-$abi.build.log" 2>&1 || { tail -80 "$WORK/$name-$abi.build.log"; exit 1; }
-  cmake --install "$WORK/$name-$abi" > /dev/null
+    -DBUILD_SHARED_LIBS=OFF "$@" > "$WORK/$name-$abi.configure.log" 2>&1 || { tail -60 "$WORK/$name-$abi.configure.log"; return 1; }
+  cmake --build "$WORK/$name-$abi" -j "$JOBS" > "$WORK/$name-$abi.build.log" 2>&1 || { tail -80 "$WORK/$name-$abi.build.log"; return 1; }
+  cmake --install "$WORK/$name-$abi" > /dev/null || return 1
 }
+FAILED=""
 
-for ABI in $ABIS; do
-  mkdir -p "$OUT/$ABI/lib" "$OUT/$ABI/include"
-  cmake_dep lame "$ROOT/tools/lame" "$ABI" -DLAME_SRC="$SRC/lame"
-  cmake_dep flac "$SRC/flac" "$ABI" -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF \
-    -DINSTALL_MANPAGES=OFF -DWITH_OGG=OFF -DBUILD_CXXLIBS=OFF -DINSTALL_PKGCONFIG_MODULES=OFF -DINSTALL_CMAKE_CONFIG_MODULE=OFF -DWITH_STACK_PROTECTOR=OFF
-  cmake_dep taglib "$SRC/taglib" "$ABI" -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BINDINGS=OFF -DWITH_ZLIB=OFF
-  cmake_dep chromaprint "$SRC/chromaprint" "$ABI" -DFFT_LIB=kissfft -DKISSFFT_SOURCE_DIR="$SRC/kissfft" -DKISSFFT_ROOT="$SRC/kissfft" -DBUILD_TOOLS=OFF -DBUILD_TESTS=OFF
-
+build_ffmpeg() {
   echo "== ffmpeg ($ABI)"
   case "$ABI" in
     arm64-v8a)   ARCH=aarch64; CPU=armv8-a;  TRIPLE=aarch64-linux-android;     EXTRA="" ;;
@@ -67,9 +61,22 @@ for ABI in $ABIS; do
       --enable-demuxer=mp3,mov,flac,ogg,wav,aiff,ape,asf,wv,matroska,aac,ac3,eac3,dts,tta,mpc,mpc8,dsf,caf,w64,au,amr,tak,xwma,truehd \
       --enable-decoder=mp3,mp3float,mp2,mp2float,aac,aac_latm,alac,flac,vorbis,opus,wmav1,wmav2,wmapro,wmalossless,ape,wavpack,ac3,eac3,dca,tta,mpc7,mpc8,dsd_lsbf,dsd_msbf,dsd_lsbf_planar,dsd_msbf_planar,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_alaw,pcm_mulaw,amrnb,amrwb,truehd,mlp,tak \
       --enable-parser=mpegaudio,aac,aac_latm,flac,vorbis,opus,ac3,dca,mlp,tak \
-      --extra-cflags="-O2 -fPIC" $EXTRA > "$WORK/ffmpeg-$ABI.configure.log" 2>&1 ) || { tail -60 "$WORK/ffmpeg-$ABI.configure.log"; tail -60 "$B/ffbuild/config.log" || true; exit 1; }
-  ( cd "$B" && make -j "$JOBS" > "$WORK/ffmpeg-$ABI.build.log" 2>&1 && make install > /dev/null ) || { tail -80 "$WORK/ffmpeg-$ABI.build.log"; exit 1; }
+      --extra-cflags="-O2 -fPIC" $EXTRA > "$WORK/ffmpeg-$ABI.configure.log" 2>&1 ) || { tail -60 "$WORK/ffmpeg-$ABI.configure.log"; tail -60 "$B/ffbuild/config.log" || true; return 1; }
+  ( cd "$B" && make -j "$JOBS" > "$WORK/ffmpeg-$ABI.build.log" 2>&1 && make install > /dev/null ) || { tail -80 "$WORK/ffmpeg-$ABI.build.log"; return 1; }
   rm -rf "$B"
+}
+
+for ABI in $ABIS; do
+  mkdir -p "$OUT/$ABI/lib" "$OUT/$ABI/include"
+  cmake_dep lame "$ROOT/tools/lame" "$ABI" -DLAME_SRC="$SRC/lame" || FAILED="$FAILED lame-$ABI"
+  cmake_dep flac "$SRC/flac" "$ABI" -DBUILD_PROGRAMS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOCS=OFF \
+    -DINSTALL_MANPAGES=OFF -DWITH_OGG=OFF -DBUILD_CXXLIBS=OFF -DINSTALL_PKGCONFIG_MODULES=OFF -DINSTALL_CMAKE_CONFIG_MODULE=OFF -DWITH_STACK_PROTECTOR=OFF || FAILED="$FAILED flac-$ABI"
+  cmake_dep taglib "$SRC/taglib" "$ABI" -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BINDINGS=OFF -DWITH_ZLIB=OFF || FAILED="$FAILED taglib-$ABI"
+  cmake_dep chromaprint "$SRC/chromaprint" "$ABI" -DFFT_LIB=kissfft -DKISSFFT_SOURCE_DIR="$SRC/kissfft" -DKISSFFT_ROOT="$SRC/kissfft" -DBUILD_TOOLS=OFF -DBUILD_TESTS=OFF || FAILED="$FAILED chromaprint-$ABI"
+
+  build_ffmpeg || FAILED="$FAILED ffmpeg-$ABI"
 done
+[ -z "$FAILED" ] || { echo "== FALLITE:$FAILED"; exit 1; }
 echo "== librerie pronte"
 ls -la "$OUT"/*/lib
+exit 0

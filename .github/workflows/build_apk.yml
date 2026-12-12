@@ -39,7 +39,7 @@ jobs:
 
       - name: Compila librerie native (FFmpeg, LAME, FLAC, TagLib, Chromaprint)
         if: steps.deps.outputs.cache-hit != 'true'
-        run: bash tools/build_native_deps.sh 2>&1 | tee native-deps.log
+        run: bash tools/build_native_deps.sh 2>&1 | tee native-deps.log; test ${PIPESTATUS[0]} -eq 0
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
