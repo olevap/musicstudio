@@ -81,6 +81,7 @@ public final class AggressiveRenamer {
 
     /** Rinomina un documento con il nome esatto indicato. */
     public static Uri renameTo(Context context, Uri uri, String targetFileName) {
+        if (MediaWrite.isMedia(uri)) return renameMedia(context, uri, targetFileName);
         try {
             if (DocumentsContract.isDocumentUri(context, uri)) {
                 Uri u = DocumentsContract.renameDocument(context.getContentResolver(), uri, targetFileName);
@@ -94,6 +95,33 @@ public final class AggressiveRenamer {
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    /** Brano della libreria: Android 11+ rinomina con MediaStore, prima sposta il file e aggiorna la libreria. */
+    @SuppressWarnings("deprecation")
+    static Uri renameMedia(Context context, Uri uri, String targetFileName) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, targetFileName);
+                return context.getContentResolver().update(uri, v, null, null) > 0 ? uri : null;
+            }
+            String path = null;
+            try (Cursor c = context.getContentResolver().query(uri, new String[]{android.provider.MediaStore.MediaColumns.DATA}, null, null, null)) {
+                if (c != null && c.moveToFirst()) path = c.getString(0);
+            }
+            if (path == null) return null;
+            File f = new File(path), nf = new File(f.getParentFile(), targetFileName);
+            if (nf.exists() || !f.renameTo(nf)) return null;
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DATA, nf.getAbsolutePath());
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, targetFileName);
+            try { context.getContentResolver().update(uri, v, null, null); } catch (Exception ignored) {}
+            android.media.MediaScannerConnection.scanFile(context, new String[]{f.getAbsolutePath(), nf.getAbsolutePath()}, null, null);
+            return uri;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public static String sanitizeAggressive(String raw, boolean forceTitleCase) {

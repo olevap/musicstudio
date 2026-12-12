@@ -110,6 +110,18 @@ public final class VolumeScan {
     /** Chiave su disco: indirizzo, dimensione e data di modifica (se il file cambia, si rimisura). */
     static String stamp(Context c, Uri uri) {
         long size = -1, modified = -1;
+        if (MediaWrite.isMedia(uri)) {
+            try (android.database.Cursor cur = c.getContentResolver().query(uri, new String[]{
+                    android.provider.MediaStore.MediaColumns.SIZE, android.provider.MediaStore.MediaColumns.DATE_MODIFIED}, null, null, null)) {
+                if (cur != null && cur.moveToFirst()) {
+                    if (!cur.isNull(0)) size = cur.getLong(0);
+                    if (!cur.isNull(1)) modified = cur.getLong(1);
+                }
+            } catch (Exception e) {
+                return null;
+            }
+            return size > 0 && modified > 0 ? uri + "|" + size + "|" + modified : null;
+        }
         try (android.database.Cursor cur = c.getContentResolver().query(uri, new String[]{
                 android.provider.OpenableColumns.SIZE, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
             if (cur != null && cur.moveToFirst()) {

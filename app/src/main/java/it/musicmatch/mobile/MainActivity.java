@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private SeekBar seekMainVolume;
     private Button btnPlayPause;
 
+    private Runnable fileManagerPicker;
     private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -97,12 +98,17 @@ public class MainActivity extends Activity {
         updateVolumeLabel(seekMainVolume.getProgress());
 
         findViewById(R.id.btn_main_importa).setOnClickListener(v -> {
+            Intent lib = new Intent(this, LibraryPickerActivity.class);
+            lib.putExtra(LibraryPickerActivity.EXTRA_MODE, LibraryPickerActivity.MODE_TRACK);
+            startActivityForResult(lib, REQ_PICK_TRACK);
+        });
+        fileManagerPicker = () -> {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
             intent.setType("audio/*");
             startActivityForResult(intent, REQ_PICK_TRACK);
-        });
+        };
 
         findViewById(R.id.btn_main_spotify).setOnClickListener(v -> showSpotifyDialog());
 
@@ -284,6 +290,10 @@ public class MainActivity extends Activity {
             return;
         }
 
+        if (requestCode == REQ_PICK_TRACK && resultCode == LibraryPickerActivity.RESULT_USE_FILE_MANAGER) {
+            fileManagerPicker.run();
+            return;
+        }
         if (resultCode != RESULT_OK || data == null) return;
 
         if (requestCode == REQ_PICK_TRACK && data.getData() != null) {

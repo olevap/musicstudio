@@ -18,6 +18,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="MusicStudio"
         android:roundIcon="@mipmap/ic_launcher"
+        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.MusicStudio">
 
@@ -40,6 +41,12 @@
             android:name=".NormalizzazioneStudioActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false" />
+
+        <activity
+            android:name=".LibraryPickerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".AlbumBatchActivity"

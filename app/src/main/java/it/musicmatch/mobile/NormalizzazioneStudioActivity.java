@@ -39,6 +39,8 @@ import java.util.concurrent.Executors;
 public class NormalizzazioneStudioActivity extends Activity {
 
     private static final int REQ_PICK_AUDIO = 1042;
+    private static final int REQ_FILE_MANAGER = 1043;
+    private static final int REQ_WRITE = 1044;
 
     private TextView txtNomeFile, txtDettagliFile, txtAnteprimaNome, txtEqPresetLabel;
     private TextView txtLufsOrig, txtLufsNorm, txtGuadagno, txtPiccoReale;
@@ -308,7 +310,14 @@ public class NormalizzazioneStudioActivity extends Activity {
             }
         });
 
-        btnApplica.setOnClickListener(v -> executeNormalizationAndRename());
+        btnApplica.setOnClickListener(v -> {
+            // brano della libreria su Android 11+: Android chiede conferma prima di modificarlo
+            if (currentUri != null && switchRinominaAggressiva.isChecked()) {
+                java.util.List<Uri> need = MediaWrite.missing(this, java.util.Collections.singletonList(currentUri));
+                if (!need.isEmpty() && MediaWrite.request(this, need, REQ_WRITE)) return;
+            }
+            executeNormalizationAndRename();
+        });
         btnRenderFile.setOnClickListener(v -> executePhysicalRender());
     }
 
@@ -474,17 +483,32 @@ public class NormalizzazioneStudioActivity extends Activity {
     }
 
     private void openAudioPicker() {
+        Intent lib = new Intent(this, LibraryPickerActivity.class);
+        lib.putExtra(LibraryPickerActivity.EXTRA_MODE, LibraryPickerActivity.MODE_TRACK);
+        startActivityForResult(lib, REQ_PICK_AUDIO);
+    }
+
+    private void openFileManager() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         intent.setType("audio/*");
-        startActivityForResult(intent, REQ_PICK_AUDIO);
+        startActivityForResult(intent, REQ_FILE_MANAGER);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_PICK_AUDIO && resultCode == RESULT_OK && data != null && data.getData() != null) {
+        if (requestCode == REQ_WRITE) {
+            if (resultCode == RESULT_OK) executeNormalizationAndRename();
+            else Toast.makeText(this, "Permesso negato: il file originale non è stato modificato", Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (requestCode == REQ_PICK_AUDIO && resultCode == LibraryPickerActivity.RESULT_USE_FILE_MANAGER) {
+            openFileManager();
+            return;
+        }
+        if ((requestCode == REQ_PICK_AUDIO || requestCode == REQ_FILE_MANAGER) && resultCode == RESULT_OK && data != null && data.getData() != null) {
             spotifyUri = null;
             spotifyPreviewUrl = null;
             fetchedCoverBytes = null;

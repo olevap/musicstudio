@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
-    android:paddingVertical="10dp">
+    android:paddingVertical="8dp">
 
     <CheckBox
         android:id="@+id/chk_item_select"
@@ -15,7 +15,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="4dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -25,7 +25,6 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="01_Traccia_Originale.mp3"
             android:textColor="#F0F4F8"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -36,7 +35,6 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="→ 01 - Artista - Titolo.mp3"
             android:textColor="#FFB74D"
             android:textSize="11sp" />
 
@@ -44,8 +42,31 @@
             android:id="@+id/txt_item_gain"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="LUFS: -20.0 • +6.0 dB"
-            android:textColor="#29E7FF"
+            android:textColor="#8B99A8"
             android:textSize="11sp" />
     </LinearLayout>
+
+    <!-- Indicatore di stato: corallo = da fare, rotella = in corso, verde = finito, ambra = errore -->
+    <FrameLayout
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginStart="6dp">
+
+        <ProgressBar
+            android:id="@+id/prog_item"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:indeterminateTint="#29E7FF"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/txt_item_state"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </FrameLayout>
 </LinearLayout>
