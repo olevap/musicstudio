@@ -31,7 +31,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Album Batch Mastering v2.6.3"
+                android:text="Album Batch Mastering v2.6.4"
                 android:textColor="#F0F4F8"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -40,7 +40,7 @@
                 android:id="@+id/txt_batch_stato"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Importa più file o un'intera cartella Album"
+                android:text="Importa file, un album o più album da una cartella musica"
                 android:textColor="#8B99A8"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -84,6 +84,16 @@
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
+
+    <Button
+        android:id="@+id/btn_batch_add_library"
+        style="@style/DspButton.Amber"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:text="+ LIBRERIA: SCEGLI GLI ALBUM DA CORREGGERE"
+        android:textSize="11sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -242,11 +252,13 @@
             android:textColor="#8B99A8"
             android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/btn_batch_seleziona_tutti"
+        <CheckBox
+            android:id="@+id/chk_batch_tutti"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Seleziona / Deseleziona tutto"
+            android:buttonTint="#29E7FF"
+            android:checked="true"
+            android:text="Seleziona tutto"
             android:textColor="#29E7FF"
             android:textSize="12sp"
             android:textStyle="bold" />

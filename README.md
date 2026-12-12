@@ -1,6 +1,11 @@
-# MusicStudio 2.6.3 — Mastering Suite per Android
+# MusicStudio 2.6.4 — Mastering Suite per Android
 
 Suite nativa Java/Android: misura **BS.1770-4 LUFS** con gate EBU R128, LRA e picco reale 4x, normalizzazione singola e batch per album, EQ 5 bande, rinomina dei file, tag e copertine (MusicBrainz + Cover Art Archive), lettura link **Spotify**. Grafica dal template Dark DSP in `template_kit/`.
+
+## Novità 2.6.4
+- Album Batch: pulsante "+ LIBRERIA" che cerca gli album nelle sottocartelle e apre la finestra "Album da correggere" con la spunta "Seleziona tutti".
+- Più album insieme: Album Gain, numerazione, cartella di uscita e playlist separati per ogni album; artista e titolo dal nome della cartella ("Artista - Album"); un unico report CSV.
+- Casella "Seleziona tutto" sopra l'elenco dei brani.
 
 ## Novità 2.6.3 (verifica del codice 2.6.2)
 - Misura LUFS corretta: filtro K per canale (prima un solo filtro sui campioni interlacciati), coefficienti per ogni frequenza di campionamento, brano intero (prima solo i primi 3 minuti), gate relativo -10 LU, LRA reale (prima fisso a 11 LU), decodifica PCM float.

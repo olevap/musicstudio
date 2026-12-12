@@ -1,14 +1,18 @@
 package it.musicmatch.mobile;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,6 +20,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.RadioGroup;
@@ -37,29 +42,38 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Album Batch Mastering v2.6.2:
- * - Rendering fisico dell'intero album normalizzato (.m4a) in cartella dedicata
- * - Generazione automatica playlist .m3u8 e report CSV/TXT dei livelli LUFS
- * - Rinomina aggressiva + Tagging completo album e traccia
+ * Album Batch Mastering:
+ * - uno o più album (scelti da una cartella musica con la finestra "Album da correggere")
+ * - Album Gain per ogni album oppure guadagno traccia per traccia
+ * - render .m4a normalizzato, playlist .m3u8 per album, report CSV, tag e rinomina
  */
 public class AlbumBatchActivity extends Activity {
 
     private static final int REQ_MULTI_FILES = 4010;
     private static final int REQ_ALBUM_FOLDER = 4011;
+    private static final int REQ_LIBRARY = 4012;
 
     public static final class BatchTrackItem {
         public Uri uri;
         public String originalName;
         public String proposedName;
+        public String albumKey;          // cartella dell'album ("" = file scelti a mano)
         public double measuredLufs = Double.NaN;
         public double measuredPeakDb = -1.0;
         public double computedGainDb = 0.0;
@@ -69,11 +83,22 @@ public class AlbumBatchActivity extends Activity {
         public long durationMs = 0;
         public int trackNumber = 0;
 
-        public BatchTrackItem(Uri uri, String originalName) {
+        public BatchTrackItem(Uri uri, String originalName, String albumKey) {
             this.uri = uri;
             this.originalName = originalName;
             this.proposedName = originalName;
+            this.albumKey = albumKey == null ? "" : albumKey;
         }
+    }
+
+    /** Album trovato nella libreria: nome della cartella e brani audio. */
+    static final class FoundAlbum {
+        final String name;
+        final List<Uri> uris = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        boolean checked = true;
+
+        FoundAlbum(String name) { this.name = name; }
     }
 
     private TextView txtConteggio, txtMediaAlbum, txtTargetAlbumVal, txtStatoBatch;
@@ -84,15 +109,18 @@ public class AlbumBatchActivity extends Activity {
     private ProgressBar progressBatch;
     private ListView listTracce;
     private Button btnEseguiBatch;
+    private CheckBox chkTutti;
 
     private final List<BatchTrackItem> items = new ArrayList<>();
+    private final Map<String, Double> albumAverages = new LinkedHashMap<>();
     private BatchAdapter adapter;
 
     private double targetLufs = -14.0;
-    private double albumAverageLufs = -20.0;
     private boolean albumModeUnified = true;
+    private volatile boolean running = false;
 
     private final ExecutorService ioExecutor = Executors.newFixedThreadPool(Math.min(3, Math.max(2, Runtime.getRuntime().availableProcessors() / 2)));
+    private final ExecutorService batchExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -100,9 +128,9 @@ public class AlbumBatchActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_album_batch);
         DspUi.edgeToEdge(this);
-
         bindViews();
         setupListeners();
+        refreshCounters();
     }
 
     private void bindViews() {
@@ -120,7 +148,7 @@ public class AlbumBatchActivity extends Activity {
         progressBatch = findViewById(R.id.progress_batch);
         listTracce = findViewById(R.id.list_batch_tracce);
         btnEseguiBatch = findViewById(R.id.btn_batch_esegui);
-
+        chkTutti = findViewById(R.id.chk_batch_tutti);
         adapter = new BatchAdapter();
         listTracce.setAdapter(adapter);
     }
@@ -129,6 +157,7 @@ public class AlbumBatchActivity extends Activity {
         findViewById(R.id.btn_batch_indietro).setOnClickListener(v -> finish());
 
         findViewById(R.id.btn_batch_add_files).setOnClickListener(v -> {
+            if (busy()) return;
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
@@ -137,33 +166,20 @@ public class AlbumBatchActivity extends Activity {
             startActivityForResult(intent, REQ_MULTI_FILES);
         });
 
-        findViewById(R.id.btn_batch_add_folder).setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-            startActivityForResult(intent, REQ_ALBUM_FOLDER);
-        });
+        findViewById(R.id.btn_batch_add_folder).setOnClickListener(v -> { if (!busy()) openTree(REQ_ALBUM_FOLDER); });
+        findViewById(R.id.btn_batch_add_library).setOnClickListener(v -> { if (!busy()) openTree(REQ_LIBRARY); });
 
-        findViewById(R.id.btn_batch_seleziona_tutti).setOnClickListener(v -> {
-            boolean anyUnselected = false;
-            for (BatchTrackItem it : items) {
-                if (!it.selected) {
-                    anyUnselected = true;
-                    break;
-                }
-            }
-            for (BatchTrackItem it : items) it.selected = anyUnselected;
-            recalculateAlbumMetrics();
-            updateProposedNames();
-            adapter.notifyDataSetChanged();
+        // spunta "Seleziona tutto" sopra l'elenco dei brani
+        chkTutti.setOnClickListener(v -> {
+            boolean all = chkTutti.isChecked();
+            for (BatchTrackItem it : items) it.selected = all;
+            refreshAll();
         });
 
         edtArtistaAlbum.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
-            @Override public void afterTextChanged(Editable s) {
-                updateProposedNames();
-                adapter.notifyDataSetChanged();
-            }
+            @Override public void afterTextChanged(Editable s) { refreshAll(); }
         });
 
         seekTargetAlbum.setMax(150);
@@ -186,12 +202,19 @@ public class AlbumBatchActivity extends Activity {
             adapter.notifyDataSetChanged();
         });
 
-        switchNumeraTracce.setOnCheckedChangeListener((b, c) -> {
-            updateProposedNames();
-            adapter.notifyDataSetChanged();
-        });
-
+        switchNumeraTracce.setOnCheckedChangeListener((b, c) -> refreshAll());
         btnEseguiBatch.setOnClickListener(v -> runBatchProcessing());
+    }
+
+    private boolean busy() {
+        if (running) Toast.makeText(this, "Attendi la fine dell'elaborazione", Toast.LENGTH_SHORT).show();
+        return running;
+    }
+
+    private void openTree(int request) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, request);
     }
 
     @Override
@@ -210,137 +233,325 @@ public class AlbumBatchActivity extends Activity {
             } else if (data.getData() != null) {
                 uris.add(data.getData());
             }
-            addAudioUris(uris);
-        } else if (requestCode == REQ_ALBUM_FOLDER && data.getData() != null) {
+            List<String> names = new ArrayList<>();
+            for (Uri u : uris) names.add(AggressiveRenamer.queryDisplayName(this, u));
+            addAudio(uris, names, "");
+        } else if ((requestCode == REQ_ALBUM_FOLDER || requestCode == REQ_LIBRARY) && data.getData() != null) {
             Uri treeUri = data.getData();
             try {
-                getContentResolver().takePersistableUriPermission(
-                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                );
-            } catch (Exception ignored) {}
-
-            DocumentFile dir = DocumentFile.fromTreeUri(this, treeUri);
-            if (dir != null && dir.isDirectory()) {
-                String folderName = dir.getName();
-                if (folderName != null && edtNomeAlbum.getText().toString().trim().isEmpty()) {
-                    edtNomeAlbum.setText(AggressiveRenamer.sanitizeAggressive(folderName, true));
-                }
-                List<Uri> found = new ArrayList<>();
-                for (DocumentFile f : dir.listFiles()) {
-                    if (f.isFile() && isAudioFile(f)) {
-                        found.add(f.getUri());
-                    }
-                }
-                addAudioUris(found);
+                getContentResolver().takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            } catch (Exception ignored) {
             }
+            scanTree(treeUri, requestCode == REQ_LIBRARY);
         }
     }
 
-    private boolean isAudioFile(DocumentFile f) {
-        String mime = f.getType();
-        if (mime != null && mime.startsWith("audio/")) return true;
-        String n = f.getName();
-        if (n == null) return false;
-        String low = n.toLowerCase(Locale.ROOT);
-        return low.endsWith(".mp3") || low.endsWith(".wav") || low.endsWith(".flac")
-                || low.endsWith(".m4a") || low.endsWith(".ogg") || low.endsWith(".aac");
+    /** Cerca gli album (cartelle con brani audio). Libreria: tutte le sottocartelle; altrimenti la sola cartella scelta. */
+    private void scanTree(Uri treeUri, boolean library) {
+        txtStatoBatch.setText(library ? "Ricerca degli album nella cartella…" : "Lettura della cartella…");
+        progressBatch.setVisibility(View.VISIBLE);
+        progressBatch.setIndeterminate(true);
+        ioExecutor.execute(() -> {
+            List<FoundAlbum> found = new ArrayList<>();
+            String error = null;
+            try {
+                String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+                String rootName = DocumentFile.fromTreeUri(this, treeUri) != null ? DocumentFile.fromTreeUri(this, treeUri).getName() : "Album";
+                walk(treeUri, rootId, rootName == null ? "Album" : rootName, found, library ? 8 : 0, new HashSet<>());
+            } catch (Exception e) {
+                error = e.getMessage();
+            }
+            for (FoundAlbum a : found) sortAlbum(a);
+            Collections.sort(found, Comparator.comparing(a -> a.name.toLowerCase(Locale.ROOT)));
+            final String err = error;
+            mainHandler.post(() -> {
+                progressBatch.setIndeterminate(false);
+                progressBatch.setVisibility(View.GONE);
+                txtStatoBatch.setText("Importa più file, un album o scegli gli album da una cartella musica");
+                if (err != null) { Toast.makeText(this, "Lettura non riuscita: " + err, Toast.LENGTH_LONG).show(); return; }
+                if (found.isEmpty()) { Toast.makeText(this, "Nessun file audio trovato", Toast.LENGTH_SHORT).show(); return; }
+                if (!library) {
+                    FoundAlbum a = found.get(0);
+                    if (edtNomeAlbum.getText().toString().trim().isEmpty() && found.size() == 1) edtNomeAlbum.setText(albumTitleOf(a.name));
+                    for (FoundAlbum f : found) addAudio(f.uris, f.names, f.name);
+                } else {
+                    showAlbumPicker(found);
+                }
+            });
+        });
     }
 
-    private void addAudioUris(List<Uri> uris) {
+    private void walk(Uri tree, String docId, String name, List<FoundAlbum> out, int depth, Set<String> seen) {
+        if (!seen.add(docId)) return;
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId);
+        FoundAlbum album = new FoundAlbum(name);
+        List<String[]> dirs = new ArrayList<>();
+        try (Cursor c = getContentResolver().query(children, new String[]{
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            if (c == null) return;
+            while (c.moveToNext()) {
+                String id = c.getString(0), n = c.getString(1), mime = c.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) dirs.add(new String[]{id, n});
+                else if (isAudio(n, mime)) {
+                    album.uris.add(DocumentsContract.buildDocumentUriUsingTree(tree, id));
+                    album.names.add(n);
+                }
+            }
+        }
+        if (!album.uris.isEmpty()) out.add(album);
+        if (depth > 0) for (String[] d : dirs) walk(tree, d[0], d[1] == null ? "Album" : d[1], out, depth - 1, seen);
+    }
+
+    private static void sortAlbum(FoundAlbum a) {
+        List<Integer> idx = new ArrayList<>();
+        for (int i = 0; i < a.names.size(); i++) idx.add(i);
+        Collections.sort(idx, Comparator.comparing(i -> a.names.get(i).toLowerCase(Locale.ROOT)));
+        List<Uri> u = new ArrayList<>();
+        List<String> n = new ArrayList<>();
+        for (int i : idx) { u.add(a.uris.get(i)); n.add(a.names.get(i)); }
+        a.uris.clear(); a.uris.addAll(u);
+        a.names.clear(); a.names.addAll(n);
+    }
+
+    private static boolean isAudio(String name, String mime) {
+        if (mime != null && mime.startsWith("audio/")) return true;
+        if (name == null) return false;
+        String low = name.toLowerCase(Locale.ROOT);
+        return low.endsWith(".mp3") || low.endsWith(".wav") || low.endsWith(".flac") || low.endsWith(".m4a")
+                || low.endsWith(".ogg") || low.endsWith(".opus") || low.endsWith(".aac");
+    }
+
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    /** Finestra "Album da correggere" con la spunta "Seleziona tutti". */
+    private void showAlbumPicker(List<FoundAlbum> albums) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(8), dp(16), 0);
+
+        CheckBox all = new CheckBox(this);
+        all.setChecked(true);
+        all.setTextColor(0xFF29E7FF);
+        all.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFF29E7FF));
+        all.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        box.addView(all);
+
+        View line = new View(this);
+        line.setBackgroundColor(0xFF28333F);
+        box.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)));
+
+        ListView list = new ListView(this);
+        list.setDivider(null);
+        BaseAdapter a = new BaseAdapter() {
+            @Override public int getCount() { return albums.size(); }
+            @Override public Object getItem(int p) { return albums.get(p); }
+            @Override public long getItemId(int p) { return p; }
+
+            @Override
+            public View getView(int p, View v, ViewGroup parent) {
+                CheckBox cb = v instanceof CheckBox ? (CheckBox) v : new CheckBox(AlbumBatchActivity.this);
+                FoundAlbum f = albums.get(p);
+                cb.setOnCheckedChangeListener(null);
+                cb.setText(f.name + "\n" + f.uris.size() + (f.uris.size() == 1 ? " brano" : " brani"));
+                cb.setTextColor(0xFFF0F4F8);
+                cb.setTextSize(13);
+                cb.setPadding(dp(4), dp(8), 0, dp(8));
+                cb.setButtonTintList(android.content.res.ColorStateList.valueOf(0xFF29E7FF));
+                cb.setChecked(f.checked);
+                cb.setOnCheckedChangeListener((b, c) -> {
+                    f.checked = c;
+                    updatePickerHeader(all, albums);
+                });
+                return cb;
+            }
+        };
+        list.setAdapter(a);
+        box.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(Math.min(420, 64 * albums.size() + 8))));
+        updatePickerHeader(all, albums);
+        all.setOnClickListener(v -> {
+            for (FoundAlbum f : albums) f.checked = all.isChecked();
+            updatePickerHeader(all, albums);
+            a.notifyDataSetChanged();
+        });
+
+        new AlertDialog.Builder(this)
+                .setTitle("Album da correggere")
+                .setView(box)
+                .setPositiveButton("AGGIUNGI SELEZIONATI", (d, w) -> {
+                    int n = 0;
+                    for (FoundAlbum f : albums) if (f.checked) { addAudio(f.uris, f.names, f.name); n++; }
+                    if (n == 0) Toast.makeText(this, "Nessun album selezionato", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("ANNULLA", null)
+                .show();
+    }
+
+    private void updatePickerHeader(CheckBox all, List<FoundAlbum> albums) {
+        int n = 0, tracks = 0;
+        for (FoundAlbum f : albums) if (f.checked) { n++; tracks += f.uris.size(); }
+        all.setChecked(n == albums.size());
+        all.setText("Seleziona tutti • " + n + " / " + albums.size() + " album, " + tracks + " brani");
+    }
+
+    private void addAudio(List<Uri> uris, List<String> names, String albumKey) {
         if (uris.isEmpty()) {
             Toast.makeText(this, "Nessun file audio trovato", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        for (Uri u : uris) {
-            try {
-                getContentResolver().takePersistableUriPermission(
-                        u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                );
-            } catch (Exception ignored) {}
-            String name = AggressiveRenamer.queryDisplayName(this, u);
-            items.add(new BatchTrackItem(u, name));
+        Set<String> present = new HashSet<>();
+        for (BatchTrackItem it : items) present.add(it.uri.toString());
+        for (int i = 0; i < uris.size(); i++) {
+            Uri u = uris.get(i);
+            if (!present.add(u.toString())) continue;
+            if (albumKey.isEmpty()) {
+                try {
+                    getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+            }
+            items.add(new BatchTrackItem(u, names.get(i), albumKey));
         }
-
-        Collections.sort(items, Comparator.comparing(o -> o.originalName.toLowerCase(Locale.ROOT)));
-        updateProposedNames();
-        adapter.notifyDataSetChanged();
+        Collections.sort(items, Comparator.comparing((BatchTrackItem o) -> o.albumKey.toLowerCase(Locale.ROOT))
+                .thenComparing(o -> o.originalName.toLowerCase(Locale.ROOT)));
+        updateAlbumFields();
+        refreshAll();
         scanAllTracksLufs();
     }
 
+    private int albumCount() {
+        Set<String> keys = new HashSet<>();
+        for (BatchTrackItem it : items) keys.add(it.albumKey);
+        return keys.size();
+    }
+
+    /** Con più album, artista e titolo vengono dalle cartelle ("Artista - Album"). */
+    private void updateAlbumFields() {
+        boolean multi = albumCount() > 1;
+        edtNomeAlbum.setEnabled(!multi);
+        edtArtistaAlbum.setEnabled(!multi);
+        edtNomeAlbum.setAlpha(multi ? 0.5f : 1f);
+        edtArtistaAlbum.setAlpha(multi ? 0.5f : 1f);
+        if (multi) {
+            edtNomeAlbum.setHint("Titolo dalle cartelle");
+            edtArtistaAlbum.setHint("Artista dalle cartelle");
+        }
+    }
+
+    private static String albumTitleOf(String folder) {
+        String[] p = AggressiveRenamer.sanitizeAggressive(folder, true).split("\\s+-\\s+", 2);
+        return p.length == 2 ? p[1] : p[0];
+    }
+
+    private static String albumArtistOf(String folder) {
+        String[] p = AggressiveRenamer.sanitizeAggressive(folder, true).split("\\s+-\\s+", 2);
+        return p.length == 2 ? p[0] : "";
+    }
+
+    private String albumNameFor(String key) {
+        if (albumCount() <= 1) {
+            String typed = AggressiveRenamer.sanitizeAggressive(edtNomeAlbum.getText().toString(), true);
+            if (!typed.isEmpty()) return typed;
+        }
+        return key.isEmpty() ? "" : albumTitleOf(key);
+    }
+
+    private String albumArtistFor(String key) {
+        if (albumCount() <= 1) {
+            String typed = AggressiveRenamer.sanitizeAggressive(edtArtistaAlbum.getText().toString(), true);
+            if (!typed.isEmpty()) return typed;
+        }
+        return key.isEmpty() ? "" : albumArtistOf(key);
+    }
+
     private void scanAllTracksLufs() {
-        txtStatoBatch.setText("Scansione BS.1770 LUFS di " + items.size() + " tracce...");
+        final List<BatchTrackItem> snapshot = new ArrayList<>();
+        for (BatchTrackItem it : items) if (Double.isNaN(it.measuredLufs)) snapshot.add(it);
+        if (snapshot.isEmpty()) return;
+        txtStatoBatch.setText("Scansione BS.1770 LUFS di " + snapshot.size() + " tracce...");
         progressBatch.setVisibility(View.VISIBLE);
-        progressBatch.setMax(items.size());
+        progressBatch.setMax(snapshot.size());
         progressBatch.setProgress(0);
-
-        final List<BatchTrackItem> snapshot = new ArrayList<>(items);
-        final int totalToScan = snapshot.size();
-        final java.util.concurrent.atomic.AtomicInteger completed = new java.util.concurrent.atomic.AtomicInteger(0);
-
+        final AtomicInteger completed = new AtomicInteger(0);
         for (final BatchTrackItem item : snapshot) {
             ioExecutor.execute(() -> {
-                if (Double.isNaN(item.measuredLufs)) {
-                    try {
-                        VolumeScan.ScanResult scan = VolumeScan.analyze(this, item.uri);
-                        item.measuredLufs = Math.max(-45.0, Math.min(-3.0, scan.lufs));
-                        item.measuredPeakDb = scan.truePeakDb;
-                        item.durationMs = scan.durationMs;
-                        item.status = String.format(Locale.ITALY, "%.1f LUFS", item.measuredLufs);
-                    } catch (Exception e) {
-                        item.measuredLufs = -20.0;
-                        item.status = "Stimato: -20.0 LUFS";
-                    }
+                try {
+                    VolumeScan.ScanResult scan = VolumeScan.analyze(this, item.uri);
+                    item.measuredLufs = Math.max(-45.0, Math.min(-3.0, scan.lufs));
+                    item.measuredPeakDb = scan.truePeakDb;
+                    item.durationMs = scan.durationMs;
+                    item.status = String.format(Locale.ITALY, "%.1f LUFS", item.measuredLufs);
+                } catch (Exception e) {
+                    item.measuredLufs = -20.0;
+                    item.status = "Non misurato (stima -20 LUFS)";
                 }
                 final int doneCount = completed.incrementAndGet();
                 mainHandler.post(() -> {
                     progressBatch.setProgress(doneCount);
                     recalculateAlbumMetrics();
                     adapter.notifyDataSetChanged();
-                    if (doneCount >= totalToScan) {
+                    if (doneCount >= snapshot.size() && !running) {
                         progressBatch.setVisibility(View.GONE);
-                        txtStatoBatch.setText("Analisi completata • Pronto per mastering batch");
+                        txtStatoBatch.setText("Analisi completata • Pronto per il mastering");
                     }
                 });
             });
         }
     }
 
+    private void refreshAll() {
+        updateProposedNames();
+        recalculateAlbumMetrics();
+        refreshCounters();
+        adapter.notifyDataSetChanged();
+    }
+
+    private void refreshCounters() {
+        int sel = 0;
+        Set<String> selAlbums = new HashSet<>();
+        for (BatchTrackItem it : items) if (it.selected) { sel++; selAlbums.add(it.albumKey); }
+        int albums = albumCount();
+        txtConteggio.setText(sel + " / " + items.size() + " tracce selezionate" + (albums > 1 ? " • " + selAlbums.size() + " / " + albums + " album" : ""));
+        chkTutti.setChecked(!items.isEmpty() && sel == items.size());
+        chkTutti.setEnabled(!items.isEmpty());
+    }
+
+    /** Media di ogni album (energia pesata sulla durata) e guadagno di ogni brano. */
     private void recalculateAlbumMetrics() {
-        int selCount = 0, measuredCount = 0;
-        double sumPower = 0.0, sumWeight = 0.0;
-
+        albumAverages.clear();
+        Map<String, double[]> acc = new LinkedHashMap<>();
         for (BatchTrackItem it : items) {
-            if (it.selected) selCount++;
-            if (it.selected && !Double.isNaN(it.measuredLufs)) {
-                measuredCount++;
-                // media dell'album pesata sulla durata (come una misura dell'album intero)
-                double w = it.durationMs > 0 ? it.durationMs : 1.0;
-                sumPower += w * Math.pow(10.0, it.measuredLufs / 10.0);
-                sumWeight += w;
-            }
+            if (!it.selected || Double.isNaN(it.measuredLufs)) continue;
+            double[] a = acc.get(it.albumKey);
+            if (a == null) acc.put(it.albumKey, a = new double[2]);
+            double w = it.durationMs > 0 ? it.durationMs : 1.0;
+            a[0] += w * Math.pow(10.0, it.measuredLufs / 10.0);
+            a[1] += w;
         }
+        for (Map.Entry<String, double[]> e : acc.entrySet())
+            if (e.getValue()[0] > 0) albumAverages.put(e.getKey(), 10.0 * Math.log10(e.getValue()[0] / e.getValue()[1]));
 
-        txtConteggio.setText(selCount + " / " + items.size() + " tracce selezionate");
-
-        if (measuredCount > 0 && sumPower > 0) {
-            albumAverageLufs = 10.0 * Math.log10(sumPower / sumWeight);
-            txtMediaAlbum.setText(String.format(Locale.ITALY, "Media Album: %.1f LUFS", albumAverageLufs));
-        } else {
-            albumAverageLufs = -20.0;
-            txtMediaAlbum.setText("Media Album: -- LUFS");
+        if (albumAverages.isEmpty()) txtMediaAlbum.setText("Media Album: -- LUFS");
+        else if (albumAverages.size() == 1) txtMediaAlbum.setText(String.format(Locale.ITALY, "Media Album: %.1f LUFS", albumAverages.values().iterator().next()));
+        else {
+            double lo = 0, hi = -100;
+            boolean first = true;
+            for (double v : albumAverages.values()) { if (first || v < lo) lo = v; if (v > hi) hi = v; first = false; }
+            txtMediaAlbum.setText(String.format(Locale.ITALY, "%d album: da %.1f a %.1f LUFS", albumAverages.size(), lo, hi));
         }
 
         for (BatchTrackItem it : items) {
-            double refDb = albumModeUnified ? albumAverageLufs : (Double.isNaN(it.measuredLufs) ? albumAverageLufs : it.measuredLufs);
-            it.computedGainDb = Math.max(-12.0, Math.min(18.0, targetLufs - refDb));
+            Double avg = albumAverages.get(it.albumKey);
+            double ref = albumModeUnified && avg != null ? avg : (Double.isNaN(it.measuredLufs) ? (avg != null ? avg : -20.0) : it.measuredLufs);
+            it.computedGainDb = Math.max(-12.0, Math.min(18.0, targetLufs - ref));
         }
+        refreshCounters();
     }
 
     private void updateProposedNames() {
-        String albumArtist = AggressiveRenamer.sanitizeAggressive(edtArtistaAlbum.getText().toString(), true);
         boolean numberTracks = switchNumeraTracce.isChecked();
-        int n = 0;
+        Map<String, Integer> counters = new LinkedHashMap<>();
         for (int i = 0; i < items.size(); i++) {
             BatchTrackItem it = items.get(i);
             int dot = it.originalName.lastIndexOf('.');
@@ -348,7 +559,7 @@ public class AlbumBatchActivity extends Activity {
             String base = dot > 0 ? it.originalName.substring(0, dot) : it.originalName;
             String cleaned = AggressiveRenamer.sanitizeAggressive(base, false);
 
-            String artist = albumArtist;
+            String artist = albumArtistFor(it.albumKey);
             String title;
             String[] parts = cleaned.split("\\s*-\\s*", 2);
             if (parts.length == 2) {
@@ -357,8 +568,12 @@ public class AlbumBatchActivity extends Activity {
             } else {
                 title = AggressiveRenamer.sanitizeAggressive(cleaned, true);
             }
-            // numerazione nell'ordine delle sole tracce selezionate (uguale al numero scritto nei tag)
-            it.trackNumber = it.selected ? ++n : 0;
+            // numerazione per album, nell'ordine delle sole tracce selezionate (uguale ai tag)
+            if (it.selected) {
+                int n = counters.containsKey(it.albumKey) ? counters.get(it.albumKey) + 1 : 1;
+                counters.put(it.albumKey, n);
+                it.trackNumber = n;
+            } else it.trackNumber = 0;
             it.tagArtist = artist;
             it.tagTitle = title.isEmpty() ? "Traccia " + (i + 1) : title;
             String prefix = numberTracks && it.selected ? String.format(Locale.ROOT, "%02d - ", it.trackNumber) : "";
@@ -369,127 +584,124 @@ public class AlbumBatchActivity extends Activity {
     }
 
     private void runBatchProcessing() {
-        List<BatchTrackItem> selectedList = new ArrayList<>();
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).selected) selectedList.add(items.get(i));
+        if (running) return;
+        updateProposedNames();
+        recalculateAlbumMetrics();
+        Map<String, List<BatchTrackItem>> groups = new LinkedHashMap<>();
+        int total = 0;
+        for (BatchTrackItem it : items) {
+            if (!it.selected) continue;
+            List<BatchTrackItem> g = groups.get(it.albumKey);
+            if (g == null) groups.put(it.albumKey, g = new ArrayList<>());
+            g.add(it);
+            total++;
         }
-        if (selectedList.isEmpty()) {
+        if (total == 0) {
             Toast.makeText(this, "Seleziona almeno una traccia da elaborare", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        updateProposedNames();
-        recalculateAlbumMetrics();
-
-        final String albumName = AggressiveRenamer.sanitizeAggressive(edtNomeAlbum.getText().toString(), true);
-        final String albumArtist = AggressiveRenamer.sanitizeAggressive(edtArtistaAlbum.getText().toString(), true);
         final boolean doRename = switchRinominaBatch.isChecked();
         final boolean doRenderM4a = switchRenderAlbumM4a.isChecked();
+        final int totalTracks = total;
+        final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>();
+        for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); }
 
+        running = true;
         btnEseguiBatch.setEnabled(false);
         progressBatch.setVisibility(View.VISIBLE);
-        progressBatch.setMax(selectedList.size());
+        progressBatch.setMax(totalTracks);
         progressBatch.setProgress(0);
 
-        ioExecutor.execute(() -> {
-            int okCount = 0;
-            String exportLocation = "";
-            StringBuilder m3uBuilder = new StringBuilder("#EXTM3U\n");
-            StringBuilder csvBuilder = new StringBuilder("Traccia;File_Originale;File_Finale;LUFS_Iniziale;Guadagno_dB;Target_LUFS\n");
+        batchExecutor.execute(() -> {
+            int okCount = 0, done = 0, albumIndex = 0;
+            StringBuilder csv = new StringBuilder("Album;Traccia;File_Originale;File_Finale;LUFS_Iniziale;Guadagno_dB;Target_LUFS\n");
+            StringBuilder places = new StringBuilder();
+            for (Map.Entry<String, List<BatchTrackItem>> group : groups.entrySet()) {
+                albumIndex++;
+                String key = group.getKey();
+                List<BatchTrackItem> list = group.getValue();
+                String albumName = names.get(key), albumArtist = artists.get(key);
+                String folderSub = !albumName.isEmpty() ? (albumArtist.isEmpty() ? albumName : albumArtist + " - " + albumName) : "Album_Normalizzato";
+                StringBuilder m3u = new StringBuilder("#EXTM3U\n");
+                String exportLocation = "";
+                final String albumLabel = groups.size() > 1 ? "Album " + albumIndex + "/" + groups.size() + " • " : "";
 
-            String folderSub = !albumName.isEmpty() ? albumName : "Album_Normalizzato";
-
-            for (int idx = 0; idx < selectedList.size(); idx++) {
-                BatchTrackItem item = selectedList.get(idx);
-                final int trackNum = idx + 1;
-                final int totalTracks = selectedList.size();
-
-                mainHandler.post(() -> txtStatoBatch.setText("Mastering " + trackNum + "/" + totalTracks + ": " + item.originalName));
-
-                try {
-                    String origBefore = item.originalName;
-                    String baseName = item.proposedName.replaceFirst("\\.[^.]+$", "");
-                    String trackArtist = !albumArtist.isEmpty() ? albumArtist : item.tagArtist;
-
-                    // 1. Rendering fisico .m4a normalizzato se attivo
-                    String exportedFileName = item.proposedName;
-                    if (doRenderM4a) {
-                        ExportStore.Saved rendered = AudioExportEngine.renderNormalizedAudio(
-                                this, item.uri, baseName, folderSub,
-                                item.computedGainDb, -1.0, true, 0,
-                                trackArtist, item.tagTitle, albumName,
-                                trackNum, totalTracks, null, targetLufs
-                        );
-                        exportedFileName = rendered.name;
-                        exportLocation = rendered.location.substring(0, rendered.location.length() - rendered.name.length());
-                    }
-
-                    // 2. Aggiornamento tag + rinomina fisica originale (nome esatto dell'anteprima)
-                    writeAlbumTags(item, albumName, albumArtist, trackNum, totalTracks);
-                    if (doRename && !item.proposedName.equals(item.originalName)) {
-                        Uri renamedUri = AggressiveRenamer.renameTo(this, item.uri, item.proposedName);
-                        if (renamedUri != null) {
-                            VolumeScan.invalidateCache(item.uri);
-                            item.uri = renamedUri;
-                            item.originalName = item.proposedName;
+                for (int idx = 0; idx < list.size(); idx++) {
+                    BatchTrackItem item = list.get(idx);
+                    final int trackNum = idx + 1;
+                    final String label = albumLabel + "Brano " + trackNum + "/" + list.size() + ": " + item.originalName;
+                    mainHandler.post(() -> txtStatoBatch.setText(label));
+                    try {
+                        String origBefore = item.originalName;
+                        String baseName = item.proposedName.replaceFirst("\\.[^.]+$", "");
+                        String trackArtist = !albumArtist.isEmpty() ? albumArtist : item.tagArtist;
+                        String exportedFileName = item.proposedName;
+                        if (doRenderM4a) {
+                            ExportStore.Saved rendered = AudioExportEngine.renderNormalizedAudio(
+                                    this, item.uri, baseName, folderSub,
+                                    item.computedGainDb, -1.0, true, 0,
+                                    trackArtist, item.tagTitle, albumName,
+                                    trackNum, list.size(), null, targetLufs);
+                            exportedFileName = rendered.name;
+                            exportLocation = rendered.location.substring(0, rendered.location.length() - rendered.name.length());
                         }
+                        writeAlbumTags(item, albumName, albumArtist, trackNum, list.size());
+                        if (doRename && !item.proposedName.equals(item.originalName)) {
+                            Uri renamedUri = AggressiveRenamer.renameTo(this, item.uri, item.proposedName);
+                            if (renamedUri != null) {
+                                VolumeScan.invalidateCache(item.uri);
+                                item.uri = renamedUri;
+                                item.originalName = item.proposedName;
+                            }
+                        }
+                        long secs = item.durationMs > 0 ? Math.round(item.durationMs / 1000.0) : -1;
+                        m3u.append("#EXTINF:").append(secs).append(",")
+                                .append(trackArtist.isEmpty() ? item.tagTitle : trackArtist + " - " + item.tagTitle).append("\n")
+                                .append(exportedFileName).append("\n");
+                        csv.append(String.format(Locale.US, "%s;%02d;%s;%s;%.1f;%+.1f;%.1f\n",
+                                folderSub.replace(';', ','), trackNum, origBefore.replace(';', ','), exportedFileName.replace(';', ','),
+                                item.measuredLufs, item.computedGainDb, targetLufs));
+                        item.status = doRenderM4a
+                                ? String.format(Locale.ITALY, "MASTER OK (%+.1f dB)", item.computedGainDb)
+                                : String.format(Locale.ITALY, "TAG/NOME OK (%+.1f dB)", item.computedGainDb);
+                        okCount++;
+                    } catch (Exception e) {
+                        item.status = "Errore: " + e.getMessage();
                     }
-
-                    long secs = item.durationMs > 0 ? Math.round(item.durationMs / 1000.0) : -1;
-                    m3uBuilder.append("#EXTINF:").append(secs).append(",").append(trackArtist.isEmpty() ? item.tagTitle : trackArtist + " - " + item.tagTitle).append("\n")
-                              .append(exportedFileName).append("\n");
-                    csvBuilder.append(String.format(
-                            Locale.US, "%02d;%s;%s;%.1f;%+.1f;%.1f\n",
-                            trackNum, origBefore, exportedFileName, item.measuredLufs, item.computedGainDb, targetLufs
-                    ));
-
-                    item.status = doRenderM4a
-                            ? String.format(Locale.ITALY, "MASTER OK (%+.1f dB)", item.computedGainDb)
-                            : String.format(Locale.ITALY, "TAG/NOME OK (%+.1f dB)", item.computedGainDb);
-                    okCount++;
-                } catch (Exception e) {
-                    item.status = "Errore: " + e.getMessage();
+                    final int prog = ++done;
+                    mainHandler.post(() -> { progressBatch.setProgress(prog); adapter.notifyDataSetChanged(); });
                 }
-
-                final int prog = idx + 1;
-                mainHandler.post(() -> {
-                    progressBatch.setProgress(prog);
-                    adapter.notifyDataSetChanged();
-                });
+                if (doRenderM4a) {
+                    try {
+                        ExportStore.publishText(this, "playlist.m3u8", folderSub, "audio/x-mpegurl", m3u.toString().getBytes(StandardCharsets.UTF_8), true);
+                    } catch (Exception ignored) {
+                    }
+                    if (!exportLocation.isEmpty() && groups.size() == 1) places.append(" • Master e playlist in ").append(exportLocation);
+                }
             }
-
-            // Salva Playlist .m3u8 (accanto ai master) e Report Loudness .csv (Documenti)
-            String saved = savePlaylistAndReport(folderSub, doRenderM4a ? m3uBuilder.toString() : null, csvBuilder.toString());
-            final String where = doRenderM4a && !exportLocation.isEmpty() ? " • Master in " + exportLocation : "";
+            if (doRenderM4a && groups.size() > 1) places.append(" • Master in Musica/MusicStudio (una cartella per album)");
+            try {
+                String first = names.values().iterator().next();
+                String reportName = (groups.size() == 1 ? AggressiveRenamer.safeFileName(first.isEmpty() ? "Album" : first)
+                        : "Batch " + new SimpleDateFormat("yyyy-MM-dd HH.mm", Locale.ROOT).format(new Date()))
+                        + " - loudness_report.csv";
+                ExportStore.Saved rep = ExportStore.publishText(this, reportName, "", "text/csv", csv.toString().getBytes(StandardCharsets.UTF_8), false);
+                places.append(" • Report in ").append(rep.location);
+            } catch (Exception e) {
+                places.append(" • Report non salvato");
+            }
 
             final int finalOk = okCount;
+            final int albums = groups.size();
             mainHandler.post(() -> {
+                running = false;
                 btnEseguiBatch.setEnabled(true);
                 progressBatch.setVisibility(View.GONE);
-                txtStatoBatch.setText("Completato: " + finalOk + "/" + selectedList.size() + " tracce" + where + saved);
-                Toast.makeText(this, "Album completato (" + finalOk + " file + M3U8 + Report)", Toast.LENGTH_LONG).show();
+                txtStatoBatch.setText("Completato: " + finalOk + "/" + totalTracks + " tracce" + (albums > 1 ? " in " + albums + " album" : "") + places);
+                Toast.makeText(this, "Elaborazione completata (" + finalOk + " file)", Toast.LENGTH_LONG).show();
+                refreshAll();
             });
         });
-    }
-
-    private String savePlaylistAndReport(String folderSub, String m3uContent, String csvContent) {
-        StringBuilder r = new StringBuilder();
-        try {
-            if (m3uContent != null) {
-                ExportStore.publishText(this, "playlist.m3u8", folderSub, "audio/x-mpegurl", m3uContent.getBytes(StandardCharsets.UTF_8), true);
-                r.append(" + playlist.m3u8");
-            }
-        } catch (Exception e) {
-            r.append(" • Playlist non salvata");
-        }
-        try {
-            ExportStore.Saved csv = ExportStore.publishText(this, AggressiveRenamer.safeFileName(folderSub) + " - loudness_report.csv", "",
-                    "text/csv", csvContent.getBytes(StandardCharsets.UTF_8), false);
-            r.append(" • Report in ").append(csv.location);
-        } catch (Exception e) {
-            r.append(" • Report non salvato");
-        }
-        return r.toString();
     }
 
     private void writeAlbumTags(BatchTrackItem item, String albumName, String albumArtist, int trackNum, int totalTracks) {
@@ -497,7 +709,6 @@ public class AlbumBatchActivity extends Activity {
         int dot = item.originalName.lastIndexOf('.');
         String ext = dot > 0 ? item.originalName.substring(dot).toLowerCase(Locale.ROOT) : ".mp3";
         File tempFile = new File(getCacheDir(), "batch_tmp_" + System.currentTimeMillis() + ext);
-
         try (InputStream in = getContentResolver().openInputStream(item.uri);
              OutputStream out = new FileOutputStream(tempFile)) {
             if (in != null) {
@@ -508,25 +719,21 @@ public class AlbumBatchActivity extends Activity {
         } catch (Exception e) {
             return;
         }
-
         try {
             AudioFile af = AudioFileIO.read(tempFile);
             Tag tag = af.getTagOrCreateAndSetDefault();
             if (!albumName.isEmpty()) tag.setField(FieldKey.ALBUM, albumName);
             if (!albumArtist.isEmpty()) {
                 tag.setField(FieldKey.ALBUM_ARTIST, albumArtist);
-                if (tag.getFirst(FieldKey.ARTIST).isEmpty()) {
-                    tag.setField(FieldKey.ARTIST, albumArtist);
-                }
+                if (tag.getFirst(FieldKey.ARTIST).isEmpty()) tag.setField(FieldKey.ARTIST, albumArtist);
+            } else if (tag.getFirst(FieldKey.ARTIST).isEmpty() && !item.tagArtist.isEmpty()) {
+                tag.setField(FieldKey.ARTIST, item.tagArtist);
             }
             if (tag.getFirst(FieldKey.TITLE).isEmpty() && !item.tagTitle.isEmpty()) tag.setField(FieldKey.TITLE, item.tagTitle);
             tag.setField(FieldKey.TRACK, String.valueOf(trackNum));
             tag.setField(FieldKey.TRACK_TOTAL, String.valueOf(totalTracks));
-            tag.setField(FieldKey.COMMENT, String.format(
-                    Locale.US, "MusicStudio " + BuildInfo.VERSION + " AlbumNorm %.1f LUFS (Gain %+.1f dB)", targetLufs, item.computedGainDb
-            ));
+            tag.setField(FieldKey.COMMENT, String.format(Locale.US, "MusicStudio " + BuildInfo.VERSION + " AlbumNorm %.1f LUFS (Gain %+.1f dB)", targetLufs, item.computedGainDb));
             af.commit();
-
             try (InputStream inTagged = new FileInputStream(tempFile);
                  OutputStream outOrig = getContentResolver().openOutputStream(item.uri, "wt")) {
                 if (outOrig != null) {
@@ -551,9 +758,7 @@ public class AlbumBatchActivity extends Activity {
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             View row = convertView;
-            if (row == null) {
-                row = LayoutInflater.from(AlbumBatchActivity.this).inflate(R.layout.item_batch_track, parent, false);
-            }
+            if (row == null) row = LayoutInflater.from(AlbumBatchActivity.this).inflate(R.layout.item_batch_track, parent, false);
             BatchTrackItem it = items.get(position);
             CheckBox chk = row.findViewById(R.id.chk_item_select);
             TextView txtOrig = row.findViewById(R.id.txt_item_orig);
@@ -563,16 +768,15 @@ public class AlbumBatchActivity extends Activity {
             chk.setOnCheckedChangeListener(null);
             chk.setChecked(it.selected);
             chk.setOnCheckedChangeListener((b, isChecked) -> {
+                if (running) { b.setChecked(it.selected); return; }
                 it.selected = isChecked;
-                recalculateAlbumMetrics();
-                updateProposedNames();
-                notifyDataSetChanged();
+                refreshAll();
             });
 
-            txtOrig.setText(it.originalName);
+            boolean multi = albumCount() > 1;
+            txtOrig.setText(multi && !it.albumKey.isEmpty() ? it.albumKey + " • " + it.originalName : it.originalName);
             txtNew.setText("→ " + it.proposedName);
             txtGain.setText(String.format(Locale.ITALY, "%s • %+.1f dB", it.status, it.computedGainDb));
-
             row.setOnClickListener(v -> chk.setChecked(!chk.isChecked()));
             return row;
         }
@@ -581,6 +785,7 @@ public class AlbumBatchActivity extends Activity {
     @Override
     protected void onDestroy() {
         ioExecutor.shutdownNow();
+        batchExecutor.shutdownNow();
         super.onDestroy();
     }
 }
