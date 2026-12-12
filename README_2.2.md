@@ -31,3 +31,11 @@ Funzioni della "Mastering Suite 2.6" riviste e integrate nel motore esistente (m
 - **Metadati MP3 → Cerca online**: MusicBrainz e Cover Art Archive compilano titolo, artista, album e anno e aggiungono la copertina alla copia. Se il file non ha tag, i campi partono dal nome del file pulito.
 - **Condividi da Spotify**: un link di brano condiviso con MusicStudio ne legge il titolo e lo cerca nella libreria (riproduci, normalizza, strumenti) oppure lo apre in Spotify. L'audio di Spotify non è accessibile: non si può normalizzare né rinominare, quindi login e anteprime della Suite non sono stati inclusi.
 - Ora l'app dichiara il permesso Internet, usato solo da "Cerca online" e dai link Spotify, su richiesta.
+
+## 2.7 – miglioramenti al mastering
+- **Loudness album vero**: il gate EBU R128 è calcolato su tutti i blocchi dei brani insieme, come se l'album fosse un unico programma (prima era una media pesata). Test: due brani separati danno lo stesso valore del brano unico concatenato.
+- **Cache delle misure** (cartella privata "misure"): un brano già analizzato non viene più decodificato, né nel mastering album né nella pagina Normalizzazione. Se il file cambia (dimensione o data), viene rimisurato.
+- **Analisi in parallelo** su più brani (fino a 3 alla volta, secondo i core del telefono); avanzamento fluido e aggiornamenti della UI limitati.
+- **Modalità ReplayGain** nel mastering album (solo MP3): copie identiche all'originale, senza ricodifica né perdita di qualità, con i tag `REPLAYGAIN_TRACK/ALBUM_GAIN/PEAK` (riferimento −18 LUFS) e il numero di traccia. L'editor ID3 ora gestisce i frame TXXX.
+- **Lettore**: ReplayGain brano o album (nuova opzione in Audio) e anche guadagni positivi, limitati dal picco del tag per non saturare.
+- **Correzioni**: se nella cartella esiste già un file con lo stesso nome, la playlist ora usa il nome reale creato da Android. Nell'elenco dell'album si può toccare un brano per ascoltarlo, escluderlo o spostarlo.

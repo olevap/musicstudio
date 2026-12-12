@@ -23,6 +23,14 @@ public class LoudTest {
     double err=0;int cnt=0;int lat=0;for(int i=0;i<n;i++){if(Math.abs(x[2*i])<0.6){err+=Math.abs(y[2*i]-x[2*i]);cnt++;}}
     check("Limitatore: trasparente sotto soglia",err/cnt<0.05,String.format("%.4f",err/cnt));
     for(double hz:new double[]{1000,12000}){LoudMeter.Shelf sh=new LoudMeter.Shelf(48000,1,8000,2);float[] z=new float[48000];for(int i=0;i<z.length;i++)z[i]=(float)Math.sin(2*Math.PI*hz*i/48000)*.5f;sh.process(z,z.length);float pk=0;for(int i=24000;i<z.length;i++)pk=Math.max(pk,Math.abs(z[i]));double db=20*Math.log10(pk/.5);check("Esaltatore "+(int)hz+" Hz",hz<5000?Math.abs(db)<0.3:Math.abs(db-2)<0.4,String.format("%+.2f dB",db));}
+    // album: due brani separati = un unico programma concatenato
+    LoudMeter.Stats t1=sine(48000,1000,new double[]{-20},20,0), t2=sine(48000,1000,new double[]{-30},20,0), cat=sine(48000,1000,new double[]{-20,-30},20,0);
+    double alb=LoudMeter.integrated(java.util.Arrays.asList(t1.blocks,t2.blocks));
+    check("Album con gate globale",Math.abs(alb-cat.integrated)<0.1,String.format("%.2f vs %.2f LUFS",alb,cat.integrated));
+    try{java.io.ByteArrayOutputStream bo=new java.io.ByteArrayOutputStream();t1.write(new java.io.DataOutputStream(bo));
+      LoudMeter.Stats rd=LoudMeter.Stats.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bo.toByteArray())));
+      check("Cache misura",rd.integrated==t1.integrated&&rd.truePeak==t1.truePeak&&rd.blocks.length==t1.blocks.length&&rd.envelope.length==t1.envelope.length,rd.blocks.length+" blocchi, "+bo.size()+" byte");
+    }catch(Exception e){check("Cache misura",false,e.toString());}
     long t0=System.nanoTime();LoudMeter mm=new LoudMeter(44100,2);float[] big=new float[44100*2];for(int k=0;k<240;k++)mm.push(big,44100);mm.finish(400);
     System.out.printf("Velocità: 4 min stereo misurati in %.2f s%n",(System.nanoTime()-t0)/1e9);
     if(fails>0)System.exit(1);

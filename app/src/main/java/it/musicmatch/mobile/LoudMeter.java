@@ -15,6 +15,33 @@ public final class LoudMeter {
         public int sampleRate, channels;
         public long frames, clipped;
         public float[] envelope = new float[0];
+        /** Energie dei blocchi da 400 ms (passo 100 ms): servono al loudness integrato di un album intero. */
+        public float[] blocks = new float[0];
+
+        static final int CACHE_VERSION = 1;
+
+        /** Salva la misura (cache su file: riaprire un album non richiede una nuova analisi). */
+        public void write(java.io.DataOutput o) throws java.io.IOException {
+            o.writeInt(CACHE_VERSION);
+            o.writeDouble(integrated); o.writeDouble(lra); o.writeDouble(maxMomentary); o.writeDouble(maxShort);
+            o.writeDouble(truePeak); o.writeDouble(samplePeak);
+            o.writeInt(sampleRate); o.writeInt(channels); o.writeLong(frames); o.writeLong(clipped);
+            o.writeInt(envelope.length); for (float v : envelope) o.writeFloat(v);
+            o.writeInt(blocks.length); for (float v : blocks) o.writeFloat(v);
+        }
+
+        public static Stats read(java.io.DataInput in) throws java.io.IOException {
+            if (in.readInt() != CACHE_VERSION) throw new java.io.IOException("Versione cache diversa");
+            Stats s = new Stats();
+            s.integrated = in.readDouble(); s.lra = in.readDouble(); s.maxMomentary = in.readDouble(); s.maxShort = in.readDouble();
+            s.truePeak = in.readDouble(); s.samplePeak = in.readDouble();
+            s.sampleRate = in.readInt(); s.channels = in.readInt(); s.frames = in.readLong(); s.clipped = in.readLong();
+            int n = in.readInt(); if (n < 0 || n > 100_000) throw new java.io.IOException("Cache danneggiata");
+            s.envelope = new float[n]; for (int i = 0; i < n; i++) s.envelope[i] = in.readFloat();
+            n = in.readInt(); if (n < 0 || n > 10_000_000) throw new java.io.IOException("Cache danneggiata");
+            s.blocks = new float[n]; for (int i = 0; i < n; i++) s.blocks[i] = in.readFloat();
+            return s;
+        }
 
         public double seconds() { return sampleRate == 0 ? 0 : frames / (double) sampleRate; }
         public boolean silent() { return integrated <= -69.9; }
@@ -125,6 +152,21 @@ public final class LoudMeter {
         subPeak = 0;
     }
 
+    /**
+     * Loudness integrato di più brani come se fossero un unico programma (EBU R128 "album"):
+     * gate assoluto -70 LUFS e relativo -10 LU calcolati su tutti i blocchi insieme.
+     */
+    public static double integrated(java.util.List<float[]> blockSets) {
+        double sum = 0;
+        long count = 0;
+        for (float[] b : blockSets) for (float z : b) if (lufs(z) > -70) { sum += z; count++; }
+        if (count == 0) return -70;
+        double rel = lufs(sum / count) - 10, sum2 = 0;
+        long count2 = 0;
+        for (float[] b : blockSets) for (float z : b) { double l = lufs(z); if (l > -70 && l > rel) { sum2 += z; count2++; } }
+        return count2 == 0 ? -70 : Math.max(-70, lufs(sum2 / count2));
+    }
+
     static double lufs(double ms) { return ms <= 0 ? -200 : -0.691 + 10 * Math.log10(ms); }
 
     /** Conclude la misura. bins = numero di colonne dell'inviluppo per la forma d'onda. */
@@ -141,6 +183,8 @@ public final class LoudMeter {
         int nb = Math.max(0, nSubs - 3);
         double[] blocks = new double[nb];
         for (int j = 0; j < nb; j++) blocks[j] = (subs[j] + subs[j + 1] + subs[j + 2] + subs[j + 3]) / 4;
+        s.blocks = new float[nb];
+        for (int j = 0; j < nb; j++) s.blocks[j] = (float) blocks[j];
         double sum = 0;
         int count = 0;
         for (double z : blocks) {
