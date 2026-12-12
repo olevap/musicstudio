@@ -1,6 +1,12 @@
-# MusicStudio 2.6.4 — Mastering Suite per Android
+# MusicStudio 2.6.5 — Mastering Suite per Android
 
 Suite nativa Java/Android: misura **BS.1770-4 LUFS** con gate EBU R128, LRA e picco reale 4x, normalizzazione singola e batch per album, EQ 5 bande, rinomina dei file, tag e copertine (MusicBrainz + Cover Art Archive), lettura link **Spotify**. Grafica dal template Dark DSP in `template_kit/`.
+
+## Novità 2.6.5
+- Nessun blocco con librerie grandi (provato il caso di 398 album / 1818 brani): album aggiunti in un colpo solo e preparati in background, misure senza doppioni, elenco aggiornato al massimo ogni 0,4 s.
+- Misure LUFS salvate su disco: un brano già misurato non viene ridecodificato (si rimisura solo se il file cambia).
+- Si misurano solo i brani selezionati; l'elaborazione parte quando tutte le misure sono pronte.
+- Album distinti per cartella (due "CD1" in artisti diversi non si mescolano); artista dalla cartella superiore ("Artista/Album"); cartelle "1972 - Album" con l'anno nel tag e non come artista.
 
 ## Novità 2.6.4
 - Album Batch: pulsante "+ LIBRERIA" che cerca gli album nelle sottocartelle e apre la finestra "Album da correggere" con la spunta "Seleziona tutti".

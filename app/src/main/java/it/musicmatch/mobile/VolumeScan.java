@@ -28,6 +28,31 @@ public final class VolumeScan {
         public final long durationMs;
         public final float[] waveformPeaks;
 
+        public ScanResult(double lufs, double tp, double sp, double lra, double maxShort, int fs, int ch, long durMs, float[] peaks) {
+            this.lufs = lufs; this.truePeakDb = tp; this.samplePeakDb = sp; this.lra = lra; this.maxShortTerm = maxShort;
+            this.sampleRate = fs; this.channels = ch; this.durationMs = durMs; this.waveformPeaks = peaks;
+        }
+
+        String encode() {
+            StringBuilder b = new StringBuilder(String.format(java.util.Locale.ROOT, "%.3f;%.3f;%.3f;%.3f;%.3f;%d;%d;%d;",
+                    lufs, truePeakDb, samplePeakDb, lra, maxShortTerm, sampleRate, channels, durationMs));
+            for (int i = 0; i < waveformPeaks.length; i++) b.append(i == 0 ? "" : ",").append(String.format(java.util.Locale.ROOT, "%.3f", waveformPeaks[i]));
+            return b.toString();
+        }
+
+        static ScanResult decode(String v) {
+            try {
+                String[] p = v.split(";");
+                String[] q = p[8].split(",");
+                float[] peaks = new float[q.length];
+                for (int i = 0; i < q.length; i++) peaks[i] = Float.parseFloat(q[i]);
+                return new ScanResult(Double.parseDouble(p[0]), Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
+                        Double.parseDouble(p[4]), Integer.parseInt(p[5]), Integer.parseInt(p[6]), Long.parseLong(p[7]), peaks);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
         public ScanResult(LoudMeter.Stats s, float[] peaks) {
             this.lufs = s.integrated;
             this.truePeakDb = s.truePeak;
@@ -58,6 +83,12 @@ public final class VolumeScan {
         if (uri == null) throw new Exception("URI audio nullo");
         ScanResult cached = SCAN_CACHE.get(uri.toString());
         if (cached != null) return cached;
+        String diskKey = stamp(c, uri);
+        if (diskKey != null) {
+            String v = MeasureDb.get(c).read(diskKey);
+            ScanResult r = v == null ? null : ScanResult.decode(v);
+            if (r != null) { SCAN_CACHE.put(uri.toString(), r); return r; }
+        }
         LoudMeter[] meter = new LoudMeter[1];
         decode(c, uri, new Pcm() {
             public void format(int fs, int ch) { meter[0] = new LoudMeter(fs, ch); }
@@ -72,7 +103,23 @@ public final class VolumeScan {
         }
         ScanResult res = new ScanResult(s, peaks);
         SCAN_CACHE.put(uri.toString(), res);
+        if (diskKey != null) MeasureDb.get(c).write(diskKey, res.encode());
         return res;
+    }
+
+    /** Chiave su disco: indirizzo, dimensione e data di modifica (se il file cambia, si rimisura). */
+    static String stamp(Context c, Uri uri) {
+        long size = -1, modified = -1;
+        try (android.database.Cursor cur = c.getContentResolver().query(uri, new String[]{
+                android.provider.OpenableColumns.SIZE, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED}, null, null, null)) {
+            if (cur != null && cur.moveToFirst()) {
+                if (!cur.isNull(0)) size = cur.getLong(0);
+                if (!cur.isNull(1)) modified = cur.getLong(1);
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return size > 0 && modified > 0 ? uri + "|" + size + "|" + modified : null;
     }
 
     interface Pcm {
