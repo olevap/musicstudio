@@ -1,0 +1,28 @@
+/* MusicStudio Desktop: tema scuro DSP come l'app Android */
+window, .ms-bg { background-color: #0E1318; color: #F0F4F8; }
+headerbar { background: #121920; border-bottom: 1px solid #1E2832; color: #F0F4F8; }
+headerbar .title { font-weight: bold; }
+.ms-card { background-color: #161E26; border: 1px solid #22303C; border-radius: 12px; padding: 12px; }
+.ms-card-title { color: #29E7FF; font-weight: bold; font-size: 9pt; letter-spacing: 1px; }
+.ms-orange { color: #FF8A00; }
+.ms-red-title { color: #FF5A52; }
+.ms-muted { color: #8B99A8; }
+.ms-small { font-size: 9pt; }
+.ms-preview { background-color: #0E1318; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 8.5pt; color: #C9D3DD; }
+button.ms-red { background: #E53935; color: #FFFFFF; font-weight: bold; border-radius: 10px; border: none; box-shadow: none; text-shadow: none; }
+button.ms-red:hover { background: #F0453F; }
+button.ms-red:disabled { background: #5A2A2A; color: #C0A0A0; }
+button.ms-cyan { background: #29E7FF; color: #0E1318; font-weight: bold; border-radius: 10px; border: none; box-shadow: none; text-shadow: none; }
+button.ms-cyan:hover { background: #5CEEFF; }
+button.ms-cyan:disabled { background: #1E4A52; color: #7FA3AA; }
+button.ms-dark { background: #1E2832; color: #F0F4F8; border: 1px solid #2B3A48; border-radius: 10px; box-shadow: none; text-shadow: none; }
+button.ms-dark:hover { background: #26333F; }
+button.ms-amber { background: #1E2832; color: #FFB74D; border: 1px solid #5A4520; border-radius: 10px; box-shadow: none; }
+button.ms-stop { background: #E53935; color: #FFFFFF; border: none; border-radius: 10px; box-shadow: none; }
+.ms-bottom { background-color: #121920; border-top: 1px solid #1E2832; padding: 10px; }
+treeview.view { background-color: #0E1318; color: #F0F4F8; }
+treeview.view:selected { background-color: #1D3A44; }
+treeview.view header button { background: #121920; color: #8B99A8; border: none; }
+progressbar progress { background-color: #29E7FF; border-radius: 3px; min-height: 6px; }
+progressbar trough { background-color: #28333F; border-radius: 3px; min-height: 6px; }
+switch:checked { background-color: #29E7FF; }

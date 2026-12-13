@@ -1,0 +1,30 @@
+name: Pacchetto desktop (.deb)
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build_deb.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verifiche
+        run: python3 desktop/tests/test_namefix.py
+      - name: Crea il pacchetto
+        run: |
+          desktop/build_deb.sh
+          ls -la desktop/build/*.deb
+      - name: Pubblica release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' desktop/musicstudio/__init__.py)
+          gh release create "desktop-v$VER-build-${{ github.run_number }}" desktop/build/*.deb --target "${{ github.sha }}" \
+            --title "MusicStudio Desktop $VER (build ${{ github.run_number }})" --notes "Pacchetto .deb per Debian, Ubuntu e Linux Mint: sudo apt install ./musicstudio-desktop_${VER}_all.deb"

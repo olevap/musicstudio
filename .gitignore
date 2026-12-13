@@ -11,3 +11,5 @@
 build-deps/
 app/src/main/cpp/deps/
 app/.cxx/
+desktop/build/
+__pycache__/
