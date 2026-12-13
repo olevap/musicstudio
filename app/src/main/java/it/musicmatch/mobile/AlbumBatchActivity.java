@@ -210,6 +210,7 @@ public class AlbumBatchActivity extends Activity {
         configureMode();
         setupCorrection();
         setupOrganize();
+        setupRunControls();
         buildStepper();
         setupListeners();
         showStep(0);
@@ -399,6 +400,15 @@ public class AlbumBatchActivity extends Activity {
     }
 
     private void updateNav() {
+        if (btnPause != null) {
+            btnPause.setVisibility(running ? View.VISIBLE : View.GONE);
+            btnStop.setVisibility(running ? View.VISIBLE : View.GONE);
+            btnPrev.setVisibility(running ? View.GONE : View.VISIBLE);
+            btnPause.setImageResource(runPaused ? R.drawable.ic_run_play : R.drawable.ic_run_pause);
+            btnPause.setContentDescription(runPaused ? "Riprendi" : "Pausa");
+            btnStop.setEnabled(!runStopped);
+            btnStop.setAlpha(runStopped ? 0.4f : 1f);
+        }
         btnPrev.setEnabled(step > 0 && !running);
         btnPrev.setAlpha(step > 0 && !running ? 1f : 0.4f);
         if (step < 3) {
@@ -406,7 +416,7 @@ public class AlbumBatchActivity extends Activity {
             btnNext.setEnabled(true);
             btnNext.setAlpha(step == 0 && items.isEmpty() ? 0.45f : 1f);
         } else if (running) {
-            btnNext.setText("ELABORAZIONE IN CORSO…");
+            btnNext.setText(runStopped ? "ARRESTO IN CORSO…" : runPaused ? "⏸ IN PAUSA" : "ELABORAZIONE IN CORSO…");
             btnNext.setEnabled(false);
             btnNext.setAlpha(0.6f);
         } else if (finished) {
@@ -1014,6 +1024,8 @@ public class AlbumBatchActivity extends Activity {
         final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>(), years = new LinkedHashMap<>();
         for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); years.put(key, albumYearFor(key)); }
 
+        runPaused = false;
+        runStopped = false;
         running = true;
         exported = true;
         finished = false;
@@ -1033,7 +1045,9 @@ public class AlbumBatchActivity extends Activity {
             boolean webDead = false;
             StringBuilder csv = new StringBuilder("Album;Traccia;File_Originale;File_Finale;LUFS_Iniziale;Guadagno_dB;Target_LUFS\n");
             StringBuilder places = new StringBuilder();
+            boolean stopped = false;
             for (Map.Entry<String, List<BatchTrackItem>> group : groups.entrySet()) {
+                if (!checkpoint()) { stopped = true; break; }
                 albumIndex++;
                 String key = group.getKey();
                 List<BatchTrackItem> list = group.getValue();
@@ -1060,7 +1074,10 @@ public class AlbumBatchActivity extends Activity {
                 String exportLocation = "";
                 final String albumLabel = groups.size() > 1 ? "Album " + albumIndex + "/" + groups.size() + " • " : "";
 
+                boolean albumComplete = true;
                 for (int idx = 0; idx < list.size(); idx++) {
+                    // pausa e stop si applicano tra un brano e l'altro: il brano in corso finisce sempre
+                    if (!checkpoint()) { stopped = true; albumComplete = false; break; }
                     BatchTrackItem item = list.get(idx);
                     final int trackNum = idx + 1;
                     final String label = albumLabel + "Brano " + trackNum + "/" + list.size() + ": " + item.originalName;
@@ -1124,11 +1141,12 @@ public class AlbumBatchActivity extends Activity {
                         adapter.notifyDataSetChanged();
                     });
                 }
-                if (doOrganize) {
+                if (doOrganize && albumComplete && checkpoint()) {
                     // ultima operazione dell'album: cartelle per artista e album (cambia gli indirizzi dei file)
                     mainHandler.post(() -> txtFase.setText(albumLabel + "Organizzazione della cartella…"));
                     if (organizeAlbum(key, list, albumName, albumArtist, years.get(key), orgTree)) orgOk++; else orgFail++;
                 }
+                if (stopped) break;
                 if (doRenderM4a) {
                     try {
                         ExportStore.publishText(this, "playlist.m3u8", folderSub, "audio/x-mpegurl", m3u.toString().getBytes(StandardCharsets.UTF_8), true);
@@ -1152,18 +1170,25 @@ public class AlbumBatchActivity extends Activity {
                     .append(orgTree ? " in Artista / Album" : " come Artista - Album").append(orgFail > 0 ? " • " + orgFail + " non spostati" : "");
             if (useWeb) places.append(webDead ? "\nWeb non disponibile: usati i dati locali" : webOk + webMiss > 0
                     ? "\nWeb: " + webOk + " album completati, " + webMiss + " con soli dati locali" : "\nDati locali sufficienti: web non usato");
+            int notDone = 0;
+            for (List<BatchTrackItem> l : groups.values())
+                for (BatchTrackItem it : l)
+                    if (it.state == ST_WAIT) { notDone++; it.status = "Fermato: non elaborato"; }
+            if (stopped) places.insert(0, "\nFermato dall'utente: " + notDone + " brani non elaborati");
+            final boolean wasStopped = stopped;
             final int finalOk = okCount, finalErr = errCount, albumsDone = groups.size();
             final String where = places.toString();
             mainHandler.post(() -> {
                 running = false;
                 finished = true;
                 progRun.setVisibility(View.GONE);
-                txtFase.setText(finalErr == 0 ? "✓ Finito" : "Finito con " + finalErr + " errori");
-                txtFase.setTextColor(finalErr == 0 ? GREEN : AMBER);
+                runPaused = false;
+                txtFase.setText(wasStopped ? "■ Fermato" : finalErr == 0 ? "✓ Finito" : "Finito con " + finalErr + " errori");
+                txtFase.setTextColor(finalErr == 0 && !wasStopped ? GREEN : AMBER);
                 updateCounts(finalOk, finalErr, 0);
                 cardFinito.setVisibility(View.VISIBLE);
-                txtFinitoTitolo.setText(finalErr == 0 ? (normalize ? "✓ Normalizzazione completata" : doOrganize ? "✓ Musica organizzata" : "✓ Rinomina completata") : "✓ Completato • " + finalErr + " brani da controllare");
-                txtFinitoTitolo.setTextColor(finalErr == 0 ? GREEN : AMBER);
+                txtFinitoTitolo.setText(wasStopped ? "■ Fermato dall'utente" : finalErr == 0 ? (normalize ? "✓ Normalizzazione completata" : doOrganize ? "✓ Musica organizzata" : "✓ Rinomina completata") : "✓ Completato • " + finalErr + " brani da controllare");
+                txtFinitoTitolo.setTextColor(finalErr == 0 && !wasStopped ? GREEN : AMBER);
                 txtFinito.setText(finalOk + " di " + totalTracks + " brani in " + albumsDone + (albumsDone == 1 ? " album" : " album")
                         + (doRename ? "\nFile originali rinominati" : "") + (doTags ? "\nTag scritti" : "") + (normalize ? "\nFile originali non modificati" : "") + where
                         + (finalErr > 0 ? "\nI brani con ! ambra sono al passo 2" : ""));
@@ -1292,6 +1317,43 @@ public class AlbumBatchActivity extends Activity {
             //noinspection ResultOfMethodCallIgnored
             tempFile.delete();
         }
+    }
+
+    // ------------------------------------------------------------------ pausa e stop dell'elaborazione
+    private android.widget.ImageButton btnPause, btnStop;
+    private volatile boolean runPaused, runStopped;
+
+    private void setupRunControls() {
+        btnPause = findViewById(R.id.btn_run_pausa);
+        btnStop = findViewById(R.id.btn_run_stop);
+        btnPause.setOnClickListener(v -> {
+            if (!running || runStopped) return;
+            runPaused = !runPaused;
+            txtFase.setText(runPaused ? "⏸ In pausa: si ferma dopo il brano in corso" : "▶ Ripresa…");
+            updateNav();
+        });
+        btnStop.setOnClickListener(v -> {
+            if (!running || runStopped) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("Fermare l'elaborazione?")
+                    .setMessage("Il brano in corso viene completato, gli altri restano come sono. Un album fermato a metà non viene spostato.")
+                    .setPositiveButton("FERMA", (d, w) -> {
+                        runStopped = true;
+                        runPaused = false;
+                        txtFase.setText("■ Arresto dopo il brano in corso…");
+                        updateNav();
+                    })
+                    .setNegativeButton("CONTINUA", null)
+                    .show();
+        });
+    }
+
+    /** Punto di controllo del lavoro: attende finché è in pausa; false se è stato premuto stop. */
+    private boolean checkpoint() {
+        while (runPaused && !runStopped && !isFinishing()) {
+            try { Thread.sleep(250); } catch (InterruptedException e) { return false; }
+        }
+        return !runStopped && !isFinishing();
     }
 
     // ------------------------------------------------------------------ organizza cartelle
@@ -1747,6 +1809,7 @@ public class AlbumBatchActivity extends Activity {
     protected void onDestroy() {
         mainHandler.removeCallbacks(poll);
         mainHandler.removeCallbacks(ticker);
+        runStopped = true;
         if (normalize && isFinishing()) MeasureService.stop(this);
         ioExecutor.shutdownNow();
         batchExecutor.shutdownNow();
