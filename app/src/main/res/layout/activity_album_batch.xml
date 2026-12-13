@@ -513,6 +513,98 @@
                         android:textColor="#FFB74D"
                         android:textSize="12sp" />
                 </LinearLayout>
+
+                <!-- Correzione dei nomi: parole attaccate, accenti, confronto con brani simili -->
+                <LinearLayout
+                    android:id="@+id/card_correzione"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_dsp"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.05"
+                        android:text="CORREZIONE NOMI"
+                        android:textColor="#FF8A00"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/switch_fix_split"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:checked="true"
+                        android:text="Separa le parole attaccate (LucioBattisti → Lucio Battisti, Laprimavolta → La prima volta)"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/switch_fix_accenti"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Accenti mancanti o con apostrofo (perche' → perché, citta → città)"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
+                    <Switch
+                        android:id="@+id/switch_fix_simili"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Confronta con i brani simili della libreria e usa il nome scritto meglio"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/txt_fix_riepilogo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Caricamento dizionari…"
+                        android:textColor="#FFC27A"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_fix_rivedi"
+                            style="@style/DspButton.Dark"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="RIVEDI"
+                            android:textColor="#FF8A00"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/btn_fix_online"
+                            style="@style/DspButton.Dark"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:text="CONFRONTA ONLINE"
+                            android:textColor="#29E7FF"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
         </ScrollView>
 

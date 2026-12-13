@@ -41,3 +41,8 @@ Suite nativa Java/Android: misura **BS.1770-4 LUFS** con gate EBU R128, LRA e pi
 ## Compilazione
 - GitHub Actions: ogni push compila l'APK, lo carica come artefatto e lo pubblica nelle Release.
 - Android Studio: JDK 17, AGP 8.10.1 (Gradle 8.11.1), compile/target SDK 36, minSdk 26.
+
+## Correzione nomi (2.9.0)
+- Parole attaccate (LucioBattisti → Lucio Battisti, Laprimavolta → La prima volta), accenti con apostrofo o mancanti (perche' → perché, citta → città).
+- Confronto con i brani simili della libreria del telefono e, su richiesta, con MusicBrainz: il nome scritto meglio sovrascrive quello del file e dei tag.
+- Dizionari in `app/src/main/assets/nomi/`, generati con `tools/build_dizionari.py` dalle liste di frequenza FrequencyWords di Hermit Dave (licenza MIT, dati OpenSubtitles).

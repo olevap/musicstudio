@@ -31,7 +31,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Studio Mastering v2.8.2"
+                android:text="Studio Mastering v2.9.0"
                 android:textColor="#F0F4F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />

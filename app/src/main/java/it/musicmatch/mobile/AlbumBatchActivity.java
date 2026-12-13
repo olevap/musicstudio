@@ -12,6 +12,7 @@ import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.text.Editable;
 import android.text.Html;
+import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -98,6 +99,8 @@ public class AlbumBatchActivity extends Activity {
         public int trackNumber = 0, order = 0;
         volatile int state = ST_WAIT;
         volatile boolean queued;
+        /** Titolo o artista corretti (parole attaccate, accenti, brano simile): vanno riscritti nei tag. */
+        boolean titleFixed, artistFixed;
 
         public BatchTrackItem(Uri uri, String originalName, String albumKey) {
             this.uri = uri;
@@ -205,6 +208,7 @@ public class AlbumBatchActivity extends Activity {
         }
         bindViews();
         configureMode();
+        setupCorrection();
         buildStepper();
         setupListeners();
         showStep(0);
@@ -791,7 +795,11 @@ public class AlbumBatchActivity extends Activity {
         edtArtistaAlbum.setHint(multi ? "Artista dalle cartelle/tag" : "Artista Album");
     }
 
-    private String albumNameFor(String key) {
+    private String albumNameFor(String key) { return corrector.correct(rawAlbumName(key), NameCorrector.ALBUM); }
+
+    private String albumArtistFor(String key) { return corrector.correct(rawAlbumArtist(key), NameCorrector.ARTIST); }
+
+    private String rawAlbumName(String key) {
         if (albums <= 1) {
             String typed = AggressiveRenamer.sanitizeAggressive(edtNomeAlbum.getText().toString(), true);
             if (!typed.isEmpty()) return typed;
@@ -800,7 +808,7 @@ public class AlbumBatchActivity extends Activity {
         return i == null ? "" : i.title;
     }
 
-    private String albumArtistFor(String key) {
+    private String rawAlbumArtist(String key) {
         if (albums <= 1) {
             String typed = AggressiveRenamer.sanitizeAggressive(edtArtistaAlbum.getText().toString(), true);
             if (!typed.isEmpty()) return typed;
@@ -835,6 +843,7 @@ public class AlbumBatchActivity extends Activity {
         scanAllTracksLufs();
         updateLoaded();
         updateNav();
+        updateFixSummary();
     }
 
     private void refreshCounters() {
@@ -884,8 +893,11 @@ public class AlbumBatchActivity extends Activity {
             BatchTrackItem it = items.get(i);
             String artist = artistOf.get(it.albumKey);
             if (artist == null) artistOf.put(it.albumKey, artist = albumArtistFor(it.albumKey));
-            if (artist.isEmpty()) artist = it.guessArtist;
-            String title = it.guessTitle;
+            String rawArtist = rawAlbumArtist(it.albumKey);
+            if (artist.isEmpty()) { rawArtist = it.guessArtist; artist = corrector.correct(it.guessArtist, NameCorrector.ARTIST); }
+            String title = corrector.correct(it.guessTitle, NameCorrector.TITLE);
+            it.titleFixed = !title.equals(it.guessTitle);
+            it.artistFixed = !artist.equals(rawArtist);
             if (it.selected) {
                 Integer prev = counters.get(it.albumKey);
                 int n = prev == null ? 1 : prev + 1;
@@ -917,11 +929,13 @@ public class AlbumBatchActivity extends Activity {
                     + "Loudness: " + (albumModeUnified ? "Album Gain" : "traccia per traccia") + String.format(Locale.ITALY, ", obiettivo %.1f LUFS", targetLufs) + "\n"
                     + "Uscita: master " + OfflineRender.label(masterFormat()) + " in Musica/MusicStudio + playlist .m3u8 + report CSV\n"
                     + "Numerazione nei nomi: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + " • Originali: non modificati\n"
+                    + "Correzione nomi: " + fixSummaryShort() + "\n"
                     + (missing > 0 ? "Misure LUFS: mancano " + missing + " brani" : "Misure LUFS: pronte"));
         else
             txtRiepilogo.setText(sel + " brani in " + a.size() + " album\n"
                     + "Rinomina dei file: " + (switchRinominaBatch.isChecked() ? "sì" : "no") + " • Numerazione: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + "\n"
                     + "Tag artista/album/numero/anno: " + (switchTag.isChecked() ? "sì" : "no") + "\n"
+                    + "Correzione nomi: " + fixSummaryShort() + (switchTag.isChecked() ? " (anche nei tag)" : " (solo nei nomi dei file)") + "\n"
                     + "Dati: prima quelli locali (tag, nomi, cartelle)" + (switchTag.isChecked() && switchWeb.isChecked() ? "; web solo per i mancanti, poi si resta sul locale" : "") + "\n"
                     + "Audio: non toccato (la normalizzazione è una sezione a parte)");
         if (!running && !finished) {
@@ -1205,8 +1219,8 @@ public class AlbumBatchActivity extends Activity {
         String[] cur = TagWriter.read(this, item.uri, item.originalName);
         if (cur != null) {
             String[] f = TagWriter.fields(
-                    cur[0] == null || cur[0].isEmpty() ? item.tagTitle : "",
-                    cur[1] == null || cur[1].isEmpty() ? (albumArtist.isEmpty() ? item.tagArtist : albumArtist) : "",
+                    cur[0] == null || cur[0].isEmpty() || item.titleFixed ? item.tagTitle : "",
+                    cur[1] == null || cur[1].isEmpty() || item.artistFixed ? (albumArtist.isEmpty() ? item.tagArtist : albumArtist) : "",
                     albumName, albumArtist, year != null && (cur[4] == null || cur[4].isEmpty()) ? year : "",
                     trackNum, totalTracks, "MusicStudio " + BuildInfo.VERSION);
             if (TagWriter.write(this, item.uri, item.originalName, f, null, null)) {
@@ -1234,11 +1248,11 @@ public class AlbumBatchActivity extends Activity {
             if (!albumName.isEmpty()) tag.setField(FieldKey.ALBUM, albumName);
             if (!albumArtist.isEmpty()) {
                 tag.setField(FieldKey.ALBUM_ARTIST, albumArtist);
-                if (tag.getFirst(FieldKey.ARTIST).isEmpty()) tag.setField(FieldKey.ARTIST, albumArtist);
-            } else if (tag.getFirst(FieldKey.ARTIST).isEmpty() && !item.tagArtist.isEmpty()) {
+                if (tag.getFirst(FieldKey.ARTIST).isEmpty() || item.artistFixed) tag.setField(FieldKey.ARTIST, albumArtist);
+            } else if ((tag.getFirst(FieldKey.ARTIST).isEmpty() || item.artistFixed) && !item.tagArtist.isEmpty()) {
                 tag.setField(FieldKey.ARTIST, item.tagArtist);
             }
-            if (tag.getFirst(FieldKey.TITLE).isEmpty() && !item.tagTitle.isEmpty()) tag.setField(FieldKey.TITLE, item.tagTitle);
+            if ((tag.getFirst(FieldKey.TITLE).isEmpty() || item.titleFixed) && !item.tagTitle.isEmpty()) tag.setField(FieldKey.TITLE, item.tagTitle);
             if (year != null && !year.isEmpty() && tag.getFirst(FieldKey.YEAR).isEmpty()) tag.setField(FieldKey.YEAR, year);
             tag.setField(FieldKey.TRACK, String.valueOf(trackNum));
             tag.setField(FieldKey.TRACK_TOTAL, String.valueOf(totalTracks));
@@ -1258,6 +1272,175 @@ public class AlbumBatchActivity extends Activity {
             //noinspection ResultOfMethodCallIgnored
             tempFile.delete();
         }
+    }
+
+    // ------------------------------------------------------------------ correzione dei nomi
+    private final NameCorrector corrector = new NameCorrector();
+    private TextView txtFix;
+    private Button btnFixOnline;
+    private volatile boolean webFixRunning, webFixStop;
+
+    private void setupCorrection() {
+        txtFix = findViewById(R.id.txt_fix_riepilogo);
+        btnFixOnline = findViewById(R.id.btn_fix_online);
+        Switch sSplit = findViewById(R.id.switch_fix_split), sAcc = findViewById(R.id.switch_fix_accenti), sSim = findViewById(R.id.switch_fix_simili);
+        android.widget.CompoundButton.OnCheckedChangeListener l = (b, c) -> {
+            corrector.split = sSplit.isChecked();
+            corrector.accents = sAcc.isChecked();
+            corrector.library = sSim.isChecked();
+            corrector.invalidate();
+            refreshNames();
+        };
+        sSplit.setOnCheckedChangeListener(l);
+        sAcc.setOnCheckedChangeListener(l);
+        sSim.setOnCheckedChangeListener(l);
+        findViewById(R.id.btn_fix_rivedi).setOnClickListener(v -> reviewCorrections());
+        btnFixOnline.setOnClickListener(v -> {
+            if (webFixRunning) { webFixStop = true; return; }
+            if (!running) compareOnline();
+        });
+        // dizionari e indice della libreria fuori dal thread principale
+        new Thread(() -> {
+            Process_setBackground();
+            corrector.prepare(this);
+            mainHandler.post(this::refreshNames);
+        }, "correzione-nomi").start();
+    }
+
+    /** Ricalcola nomi proposti e riepiloghi dopo un cambio delle correzioni. */
+    private void refreshNames() {
+        if (isFinishing()) return;
+        updateProposedNames();
+        adapter.notifyDataSetChanged();
+        updateFixSummary();
+        if (step == 3) updateSummary();
+    }
+
+    /** Nomi in uso (originali, prima della correzione), con il tipo. */
+    private List<String[]> namesInUse() {
+        List<String[]> out = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        for (BatchTrackItem it : items) {
+            if (!it.selected) continue;
+            out.add(new String[]{String.valueOf(NameCorrector.TITLE), it.guessTitle});
+            if (rawAlbumArtist(it.albumKey).isEmpty()) out.add(new String[]{String.valueOf(NameCorrector.ARTIST), it.guessArtist});
+            keys.add(it.albumKey);
+        }
+        for (String k : keys) {
+            out.add(new String[]{String.valueOf(NameCorrector.ALBUM), rawAlbumName(k)});
+            out.add(new String[]{String.valueOf(NameCorrector.ARTIST), rawAlbumArtist(k)});
+        }
+        return out;
+    }
+
+    private String fixSummaryShort() {
+        if (!corrector.ready()) return "dizionari in caricamento";
+        int n = 0;
+        for (NameCorrector.Change c : corrector.changesFor(namesInUse())) if (!corrector.rejected(c)) n++;
+        return n == 0 ? "nessuna" : n + (n == 1 ? " correzione" : " correzioni");
+    }
+
+    private void updateFixSummary() {
+        if (txtFix == null || webFixRunning) return;
+        if (!corrector.ready()) { txtFix.setText("Caricamento dizionari…"); return; }
+        int dict = 0, lib = 0, web = 0, off = 0;
+        for (NameCorrector.Change c : corrector.changesFor(namesInUse())) {
+            if (corrector.rejected(c)) { off++; continue; }
+            if (NameCorrector.SRC_WEB.equals(c.source)) web++;
+            else if (NameCorrector.SRC_LIB.equals(c.source)) lib++;
+            else dict++;
+        }
+        int tot = dict + lib + web;
+        String t = tot == 0 ? "Nessun nome da correggere" : tot + (tot == 1 ? " correzione" : " correzioni") + ": "
+                + dict + " dal dizionario • " + lib + " dalla libreria • " + web + " online";
+        if (off > 0) t += " (" + off + " escluse)";
+        if (!corrector.libraryReady()) t += "\nIndice della libreria in preparazione…";
+        txtFix.setText(t + "\nI nomi corretti sovrascrivono quelli dei file" + (normalize ? " dei master" : switchTag.isChecked() ? " e i tag" : ""));
+    }
+
+    /** Elenco delle correzioni con la spunta: togliendola si tiene il nome originale. */
+    private void reviewCorrections() {
+        if (!corrector.ready()) { Toast.makeText(this, "Dizionari ancora in caricamento", Toast.LENGTH_SHORT).show(); return; }
+        final List<NameCorrector.Change> list = corrector.changesFor(namesInUse());
+        if (list.isEmpty()) { Toast.makeText(this, "Nessun nome da correggere", Toast.LENGTH_SHORT).show(); return; }
+        String[] kinds = {"Titolo", "Artista", "Album"};
+        CharSequence[] labels = new CharSequence[list.size()];
+        boolean[] checked = new boolean[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            NameCorrector.Change c = list.get(i);
+            labels[i] = Html.fromHtml("<font color='#8B99A8'>" + kinds[c.kind] + " • " + c.source + "</font><br>"
+                    + TextUtils.htmlEncode(c.from) + " → <font color='#FF8A00'><b>" + TextUtils.htmlEncode(c.to) + "</b></font>", Html.FROM_HTML_MODE_LEGACY);
+            checked[i] = !corrector.rejected(c);
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Correzioni (" + list.size() + ")")
+                .setMultiChoiceItems(labels, checked, (d, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("APPLICA", (d, w) -> {
+                    for (int i = 0; i < list.size(); i++) corrector.setRejected(list.get(i), !checked[i]);
+                    refreshNames();
+                })
+                .setNeutralButton("NESSUNA", (d, w) -> {
+                    for (NameCorrector.Change c : list) corrector.setRejected(c, true);
+                    refreshNames();
+                })
+                .setNegativeButton("ANNULLA", null)
+                .show();
+    }
+
+    /**
+     * Ultima fase, su richiesta: confronta i titoli dubbi con i brani simili di MusicBrainz e,
+     * se la somiglianza è alta, sovrascrive con il nome scritto correttamente.
+     */
+    private void compareOnline() {
+        final List<String[]> todo = new ArrayList<>(); // artista, titolo originale, titolo già corretto
+        final Set<String> seen = new HashSet<>();
+        List<String[]> all = new ArrayList<>();
+        for (BatchTrackItem it : items) {
+            if (!it.selected || it.guessTitle.isEmpty()) continue;
+            String rawArtist = rawAlbumArtist(it.albumKey).isEmpty() ? it.guessArtist : rawAlbumArtist(it.albumKey);
+            String[] row = {rawArtist, it.guessTitle, corrector.correct(it.guessTitle, NameCorrector.TITLE)};
+            if (!seen.add(rawArtist + "|" + it.guessTitle)) continue;
+            all.add(row);
+            if (corrector.suspicious(it.guessTitle)) todo.add(row);
+        }
+        if (todo.isEmpty()) todo.addAll(all);
+        if (todo.isEmpty()) { Toast.makeText(this, "Nessun brano da confrontare", Toast.LENGTH_SHORT).show(); return; }
+        webFixRunning = true;
+        webFixStop = false;
+        btnFixOnline.setText("INTERROMPI");
+        txtFix.setText("Confronto online: 0 / " + todo.size());
+        new Thread(() -> {
+            Process_setBackground();
+            int found = 0, fails = 0, n = 0;
+            String end = null;
+            for (String[] r : todo) {
+                if (webFixStop || isFinishing()) { end = "Confronto interrotto"; break; }
+                n++;
+                try {
+                    MetadataLookupEngine.SimilarSong s = NetGuard.call(this, () -> MetadataLookupEngine.similarSong(r[0], r[1], r[2]), 8000);
+                    fails = 0;
+                    if (s != null) {
+                        String t = s.title.replaceAll("[\\\\/:*?\"<>|]", " ").replaceAll("\\s+", " ").trim();
+                        if (!t.isEmpty() && !t.equals(r[1])) { corrector.putWeb(NameCorrector.TITLE, r[1], t); found++; }
+                        String a = s.artist.trim();
+                        if (!r[0].isEmpty() && !a.isEmpty() && !a.equals(r[0]) && SmartText.key(a).equals(SmartText.key(r[0])))
+                            corrector.putWeb(NameCorrector.ARTIST, r[0], a);
+                    }
+                } catch (Exception e) {
+                    if (++fails >= 2) { end = "Il web non risponde: restano le correzioni locali"; break; }
+                }
+                final String prog = "Confronto online: " + n + " / " + todo.size() + " • " + found + " brani simili trovati";
+                mainHandler.post(() -> { if (txtFix != null) txtFix.setText(prog); });
+                try { Thread.sleep(1100); } catch (InterruptedException ie) { break; } // limite di MusicBrainz: 1 richiesta al secondo
+            }
+            final String msg = (end != null ? end + " • " : "Confronto online finito • ") + found + " nomi corretti dai brani simili";
+            mainHandler.post(() -> {
+                webFixRunning = false;
+                btnFixOnline.setText("CONFRONTA ONLINE");
+                refreshNames();
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            });
+        }, "confronto-online").start();
     }
 
     // ------------------------------------------------------------------ righe arancioni degli album
@@ -1372,7 +1555,8 @@ public class AlbumBatchActivity extends Activity {
                 refreshAll();
             });
             txtOrig.setText(it.originalName);
-            txtNew.setText("→ " + (normalize ? masterName(it) : it.proposedName));
+            // ✎ = nome corretto (parole attaccate, accenti o brano simile)
+            txtNew.setText("→ " + (normalize ? masterName(it) : it.proposedName) + (it.titleFixed || it.artistFixed ? "  ✎" : ""));
             txtGain.setText(normalize && !Double.isNaN(it.measuredLufs) ? String.format(Locale.ITALY, "%s • %+.1f dB", it.status, it.computedGainDb) : it.status);
             row.setAlpha(it.selected ? 1f : 0.45f);
 

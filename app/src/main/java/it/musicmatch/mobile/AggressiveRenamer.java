@@ -149,6 +149,13 @@ public final class AggressiveRenamer {
         return s + ext;
     }
 
+    /** Parola con una maiuscola dopo una minuscola (McCartney, DeGregori, LucioBattisti). */
+    static boolean camel(String w) {
+        for (int i = 1; i < w.length(); i++)
+            if (Character.isUpperCase(w.charAt(i)) && Character.isLowerCase(w.charAt(i - 1))) return true;
+        return false;
+    }
+
     private static String toSmartTitleCase(String input) {
         String[] words = input.split(" ");
         StringBuilder sb = new StringBuilder();
@@ -160,6 +167,9 @@ public final class AggressiveRenamer {
                 sb.append("-");
             } else if (w.length() <= 3 && w.equals(w.toUpperCase(Locale.ROOT))) {
                 sb.append(w);
+            } else if (camel(w)) {
+                // maiuscole interne (McCartney, LucioBattisti): si tengono, la correzione nomi le separa se serve
+                sb.append(w.substring(0, 1).toUpperCase(Locale.ITALY)).append(w.substring(1));
             } else {
                 sb.append(w.substring(0, 1).toUpperCase(Locale.ITALY))
                   .append(w.substring(1).toLowerCase(Locale.ITALY));
