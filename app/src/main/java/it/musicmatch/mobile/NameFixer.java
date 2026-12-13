@@ -105,6 +105,45 @@ public final class NameFixer {
         return out;
     }
 
+    // ------------------------------------------------------------------ riferimenti superflui
+    private static final String JUNK_WORDS =
+            "\\d{2,4}\\s*k(?:bps|bit/s|bit)?\\b|kbps|vbr|cbr|v0|v2|mp3|flac|wav|m4a|aac|ogg|alac|ape|wma|lossless|hi-?res|"
+            + "(?:16|24|32)\\s*-?\\s*bits?|\\d{2,3}(?:[.,]\\d)?\\s*khz|cd\\s*-?\\s*rip|vinyl\\s*-?\\s*rip|web\\s*-?\\s*(?:dl|rip)|\\brip\\b|torrent|"
+            + "www\\.|https?://|\\.(?:com|net|org|it|info|ru|to)\\b|official|ufficiale|video\\s*clip|videoclip|music\\s*video|\\bvideo\\b|"
+            + "\\baudio\\b|lyrics?|testo|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b[48]k\\b|1080p|720p|full\\s*album|album\\s*completo|"
+            + "remaster(?:ed)?|rimasterizzat\\w*|free\\s*download|download|uploaded|ripped|\\bby\\s+\\w+\\s*$|vevo|topic|explicit";
+    /** Gruppi tra parentesi che contengono solo informazioni tecniche o di provenienza. */
+    private static final Pattern JUNK_GROUP = Pattern.compile("\\s*[\\(\\[\\{][^\\)\\]\\}]*?(?:" + JUNK_WORDS + ")[^\\)\\]\\}]*[\\)\\]\\}]", Pattern.CASE_INSENSITIVE);
+    /** Code dopo un trattino o una barra: " - 320 kbps", " | Official Video", " - 2011 Remaster". */
+    private static final Pattern JUNK_TAIL = Pattern.compile("\\s*[-_|~]+\\s*(?:(?:19|20)\\d{2}\\s*)?(?:" + JUNK_WORDS + ")(?:[^-|]*)$", Pattern.CASE_INSENSITIVE);
+    /** Parole tecniche sciolte in fondo: "Album 320kbps", "Album MP3 FLAC". */
+    private static final Pattern JUNK_END = Pattern.compile("(?:\\s+(?:\\d{2,4}\\s*kbps|\\d{3}k|mp3|flac|wav|m4a|aac|ogg|alac|lossless|hi-?res|24\\s*bit|16\\s*bit|cd\\s*rip|web|hq|hd))+\\s*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern URLS = Pattern.compile("(?:https?://|www\\.)\\S+|\\S+\\.(?:com|net|org|info|ru|to)\\b|@\\w+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern EMPTY_GROUP = Pattern.compile("\\s*[\\(\\[\\{]\\s*[\\)\\]\\}]");
+    private static final Pattern SPACES = Pattern.compile("[_\\s]+");
+    private static final Pattern EDGES = Pattern.compile("^[\\s\\-–|~.,;:]+|[\\s\\-–|~,;:]+$");
+
+    /**
+     * Toglie i riferimenti superflui (bitrate, formato, qualità, siti, "Official Video", "Remastered"…).
+     * Non tocca anno, edizioni (Deluxe, Live) e numeri dei dischi (CD1), che distinguono davvero gli album.
+     */
+    public static String cleanRefs(String s) {
+        if (s == null) return "";
+        String out = s;
+        for (int i = 0; i < 3; i++) {
+            String before = out;
+            out = JUNK_GROUP.matcher(out).replaceAll("");
+            out = URLS.matcher(out).replaceAll(" ");
+            out = JUNK_TAIL.matcher(out).replaceAll("");
+            out = JUNK_END.matcher(out).replaceAll("");
+            out = EMPTY_GROUP.matcher(out).replaceAll("");
+            out = SPACES.matcher(out).replaceAll(" ").trim();
+            out = EDGES.matcher(out).replaceAll("");
+            if (out.equals(before)) break;
+        }
+        return out.isEmpty() ? s.trim() : out;
+    }
+
     // ------------------------------------------------------------------ accenti
     private String apostropheAccents(String s) {
         Matcher m = APOS_ACCENT.matcher(s);

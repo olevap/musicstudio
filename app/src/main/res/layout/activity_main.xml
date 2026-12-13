@@ -23,7 +23,7 @@
                 android:id="@+id/txt_main_titolo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="MusicStudio 2.9.0"
+                android:text="MusicStudio 2.10.0"
                 android:textColor="@color/dsp_text_primary"
                 android:textSize="22sp"
                 android:textStyle="bold" />

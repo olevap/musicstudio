@@ -46,3 +46,8 @@ Suite nativa Java/Android: misura **BS.1770-4 LUFS** con gate EBU R128, LRA e pi
 - Parole attaccate (LucioBattisti → Lucio Battisti, Laprimavolta → La prima volta), accenti con apostrofo o mancanti (perche' → perché, citta → città).
 - Confronto con i brani simili della libreria del telefono e, su richiesta, con MusicBrainz: il nome scritto meglio sovrascrive quello del file e dei tag.
 - Dizionari in `app/src/main/assets/nomi/`, generati con `tools/build_dizionari.py` dalle liste di frequenza FrequencyWords di Hermit Dave (licenza MIT, dati OpenSubtitles).
+
+## Organizza (2.10.0)
+- Pulsante rosso ▶ ORGANIZZA in "Organizza e rinomina": cartelle per artista e poi album ("Artista/Album (Anno)" o "Artista - Album (Anno)").
+- Brani della libreria: i file si spostano in Musica/Artista/Album; cartelle del gestore file: la cartella dell'album si rinomina e si sposta sotto l'artista, le vecchie cartelle vuote si eliminano.
+- Pulizia dei riferimenti superflui (bitrate, formato, Remastered, Official Video, siti…) in titoli, album e cartelle; titolo senza il nome dell'artista ripetuto.

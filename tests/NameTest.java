@@ -18,6 +18,23 @@ public class NameTest {
     eq(f.fix("DeGregori", true, true, true), "De Gregori");
     for (String same : new String[]{"Baglioni", "Ligabue", "Albachiara", "McCartney", "iPhone", "AC/DC", "Vasco Rossi", "papa", "Dell'amore", "Yesterday", "Venditti"})
       eq(f.fix(same, true, true, false), same);
+    String[][] clean = {
+      {"Albachiara (Official Video)", "Albachiara"},
+      {"Vasco Rossi - Albachiara [320 kbps]", "Vasco Rossi - Albachiara"},
+      {"Bollicine (1983) [FLAC 24bit 96kHz]", "Bollicine (1983)"},
+      {"Let It Be - Remastered 2009", "Let It Be"},
+      {"Hotel California (2013 Remaster)", "Hotel California"},
+      {"Thriller www.musica-free.com", "Thriller"},
+      {"Nevermind MP3 320kbps", "Nevermind"},
+      {"Abbey Road (Deluxe Edition)", "Abbey Road (Deluxe Edition)"},
+      {"Live at Wembley CD1", "Live at Wembley CD1"},
+      {"99 Luftballons", "99 Luftballons"},
+      {"Video Killed the Radio Star", "Video Killed the Radio Star"},
+      {"Sei un mito | Official Audio", "Sei un mito"},
+      {"Gli anni [HD] (Testo)", "Gli anni"},
+      {"Discografia completa", "Discografia completa"},
+    };
+    for (String[] c : clean) eq(NameFixer.cleanRefs(c[0]), c[1]);
     if (fails > 0) System.exit(1);
   }
 }

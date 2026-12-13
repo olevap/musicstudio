@@ -209,6 +209,7 @@ public class AlbumBatchActivity extends Activity {
         bindViews();
         configureMode();
         setupCorrection();
+        setupOrganize();
         buildStepper();
         setupListeners();
         showStep(0);
@@ -414,11 +415,19 @@ public class AlbumBatchActivity extends Activity {
             btnNext.setAlpha(1f);
         } else {
             int missing = missingMeasures();
-            btnNext.setText(missing > 0 ? "ATTENDI MISURA (" + missing + ")" : normalize ? "▶ ESPORTA I MASTER" : "▶ AVVIA LA RINOMINA");
+            btnNext.setText(missing > 0 ? "ATTENDI MISURA (" + missing + ")" : normalize ? "▶ ESPORTA I MASTER" : organizeOn() ? "▶ ORGANIZZA" : "▶ AVVIA LA RINOMINA");
             btnNext.setEnabled(true);
             btnNext.setAlpha(missing > 0 ? 0.6f : 1f);
         }
+        // pulsante rosso quando si organizzano le cartelle
+        if (nextBg == null) nextBg = btnNext.getBackground();
+        boolean red = step == 3 && !running && !finished && organizeOn();
+        btnNext.setBackground(red ? getDrawable(R.drawable.btn_dsp_red) : nextBg);
+        if (red) btnNext.setTextColor(0xFFFFFFFF); else if (nextColor != null) btnNext.setTextColor(nextColor);
     }
+
+    private android.graphics.drawable.Drawable nextBg;
+    private android.content.res.ColorStateList nextColor;
 
     private void updateHeader() {
         int missing = missingMeasures(), sel = 0;
@@ -844,6 +853,7 @@ public class AlbumBatchActivity extends Activity {
         updateLoaded();
         updateNav();
         updateFixSummary();
+        updateOrgPreview();
     }
 
     private void refreshCounters() {
@@ -895,7 +905,7 @@ public class AlbumBatchActivity extends Activity {
             if (artist == null) artistOf.put(it.albumKey, artist = albumArtistFor(it.albumKey));
             String rawArtist = rawAlbumArtist(it.albumKey);
             if (artist.isEmpty()) { rawArtist = it.guessArtist; artist = corrector.correct(it.guessArtist, NameCorrector.ARTIST); }
-            String title = corrector.correct(it.guessTitle, NameCorrector.TITLE);
+            String title = stripArtistPrefix(corrector.correct(it.guessTitle, NameCorrector.TITLE), artist);
             it.titleFixed = !title.equals(it.guessTitle);
             it.artistFixed = !artist.equals(rawArtist);
             if (it.selected) {
@@ -936,6 +946,7 @@ public class AlbumBatchActivity extends Activity {
                     + "Rinomina dei file: " + (switchRinominaBatch.isChecked() ? "sì" : "no") + " • Numerazione: " + (switchNumeraTracce.isChecked() ? "sì" : "no") + "\n"
                     + "Tag artista/album/numero/anno: " + (switchTag.isChecked() ? "sì" : "no") + "\n"
                     + "Correzione nomi: " + fixSummaryShort() + (switchTag.isChecked() ? " (anche nei tag)" : " (solo nei nomi dei file)") + "\n"
+                    + "Cartelle: " + (organizeOn() ? (radioOrg.getCheckedRadioButtonId() != R.id.rb_org_piatto ? "Artista / Album (Anno)" : "Artista - Album (Anno)") : "lasciate come sono") + "\n"
                     + "Dati: prima quelli locali (tag, nomi, cartelle)" + (switchTag.isChecked() && switchWeb.isChecked() ? "; web solo per i mancanti, poi si resta sul locale" : "") + "\n"
                     + "Audio: non toccato (la normalizzazione è una sezione a parte)");
         if (!running && !finished) {
@@ -962,8 +973,8 @@ public class AlbumBatchActivity extends Activity {
             scanAllTracksLufs();
             return;
         }
-        if (!normalize && !switchRinominaBatch.isChecked() && !switchTag.isChecked()) {
-            Toast.makeText(this, "Attiva la rinomina o i tag (passo 3)", Toast.LENGTH_LONG).show();
+        if (!normalize && !switchRinominaBatch.isChecked() && !switchTag.isChecked() && !organizeOn()) {
+            Toast.makeText(this, "Attiva la rinomina, i tag o Organizza cartelle (passo 3)", Toast.LENGTH_LONG).show();
             return;
         }
         if (normalize) { startRun(false); return; }
@@ -996,6 +1007,8 @@ public class AlbumBatchActivity extends Activity {
         final boolean doTags = !normalize && switchTag.isChecked() && allowWrite;
         final boolean doRenderM4a = normalize;
         final boolean useWeb = doTags && switchWeb.isChecked();
+        final boolean doOrganize = !normalize && organizeOn() && allowWrite;
+        final boolean orgTree = radioOrg.getCheckedRadioButtonId() != R.id.rb_org_piatto;
         final int outFormat = masterFormat();
         final int totalTracks = total;
         final Map<String, String> names = new LinkedHashMap<>(), artists = new LinkedHashMap<>(), years = new LinkedHashMap<>();
@@ -1015,7 +1028,7 @@ public class AlbumBatchActivity extends Activity {
         adapter.notifyDataSetChanged();
 
         batchExecutor.execute(() -> {
-            int okCount = 0, errCount = 0, done = 0, albumIndex = 0;
+            int okCount = 0, errCount = 0, done = 0, albumIndex = 0, orgOk = 0, orgFail = 0;
             int webOk = 0, webMiss = 0, webFails = 0;
             boolean webDead = false;
             StringBuilder csv = new StringBuilder("Album;Traccia;File_Originale;File_Finale;LUFS_Iniziale;Guadagno_dB;Target_LUFS\n");
@@ -1111,6 +1124,11 @@ public class AlbumBatchActivity extends Activity {
                         adapter.notifyDataSetChanged();
                     });
                 }
+                if (doOrganize) {
+                    // ultima operazione dell'album: cartelle per artista e album (cambia gli indirizzi dei file)
+                    mainHandler.post(() -> txtFase.setText(albumLabel + "Organizzazione della cartella…"));
+                    if (organizeAlbum(key, list, albumName, albumArtist, years.get(key), orgTree)) orgOk++; else orgFail++;
+                }
                 if (doRenderM4a) {
                     try {
                         ExportStore.publishText(this, "playlist.m3u8", folderSub, "audio/x-mpegurl", m3u.toString().getBytes(StandardCharsets.UTF_8), true);
@@ -1130,6 +1148,8 @@ public class AlbumBatchActivity extends Activity {
             } catch (Exception e) {
                 places.append("\nReport non salvato");
             }
+            if (doOrganize) places.append("\nCartelle: ").append(orgOk).append(orgOk == 1 ? " album organizzato" : " album organizzati")
+                    .append(orgTree ? " in Artista / Album" : " come Artista - Album").append(orgFail > 0 ? " • " + orgFail + " non spostati" : "");
             if (useWeb) places.append(webDead ? "\nWeb non disponibile: usati i dati locali" : webOk + webMiss > 0
                     ? "\nWeb: " + webOk + " album completati, " + webMiss + " con soli dati locali" : "\nDati locali sufficienti: web non usato");
             final int finalOk = okCount, finalErr = errCount, albumsDone = groups.size();
@@ -1142,7 +1162,7 @@ public class AlbumBatchActivity extends Activity {
                 txtFase.setTextColor(finalErr == 0 ? GREEN : AMBER);
                 updateCounts(finalOk, finalErr, 0);
                 cardFinito.setVisibility(View.VISIBLE);
-                txtFinitoTitolo.setText(finalErr == 0 ? (normalize ? "✓ Normalizzazione completata" : "✓ Rinomina completata") : "✓ Completato • " + finalErr + " brani da controllare");
+                txtFinitoTitolo.setText(finalErr == 0 ? (normalize ? "✓ Normalizzazione completata" : doOrganize ? "✓ Musica organizzata" : "✓ Rinomina completata") : "✓ Completato • " + finalErr + " brani da controllare");
                 txtFinitoTitolo.setTextColor(finalErr == 0 ? GREEN : AMBER);
                 txtFinito.setText(finalOk + " di " + totalTracks + " brani in " + albumsDone + (albumsDone == 1 ? " album" : " album")
                         + (doRename ? "\nFile originali rinominati" : "") + (doTags ? "\nTag scritti" : "") + (normalize ? "\nFile originali non modificati" : "") + where
@@ -1274,6 +1294,100 @@ public class AlbumBatchActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ organizza cartelle
+    private Switch switchOrg;
+    private RadioGroup radioOrg;
+    private TextView txtOrg;
+
+    private boolean organizeOn() { return !normalize && switchOrg != null && switchOrg.isChecked(); }
+
+    private void setupOrganize() {
+        switchOrg = findViewById(R.id.switch_org_cartelle);
+        radioOrg = findViewById(R.id.radio_org);
+        txtOrg = findViewById(R.id.txt_org_anteprima);
+        findViewById(R.id.card_organizza).setVisibility(normalize ? View.GONE : View.VISIBLE);
+        nextColor = btnNext.getTextColors();
+        switchOrg.setOnCheckedChangeListener((b, c) -> { radioOrg.setVisibility(c ? View.VISIBLE : View.GONE); updateOrgPreview(); updateNav(); if (step == 3) updateSummary(); });
+        radioOrg.setOnCheckedChangeListener((g, id) -> { updateOrgPreview(); if (step == 3) updateSummary(); });
+        findViewById(R.id.btn_organizza).setOnClickListener(v -> {
+            if (busy() || running) return;
+            if (items.isEmpty()) { Toast.makeText(this, "Scegli prima la musica (passo 1)", Toast.LENGTH_SHORT).show(); return; }
+            switchOrg.setChecked(true);
+            showStep(3);
+            runBatchProcessing();
+        });
+    }
+
+    /** "Vasco Rossi - Albachiara" con artista Vasco Rossi → "Albachiara" (riferimento superfluo). */
+    static String stripArtistPrefix(String title, String artist) {
+        if (artist == null || artist.isEmpty() || title == null) return title;
+        String[] p = title.split("\\s+-\\s+", 2);
+        if (p.length == 2 && !p[1].trim().isEmpty() && SmartText.key(p[0]).equals(SmartText.key(artist))) return p[1].trim();
+        return title;
+    }
+
+    /** Artista per la cartella: artista dell'album, altrimenti quello prevalente fra i brani. */
+    private String folderArtist(String key, List<BatchTrackItem> list, String albumArtist) {
+        if (albumArtist != null && !albumArtist.isEmpty()) return albumArtist;
+        List<String> a = new ArrayList<>();
+        for (BatchTrackItem it : list) a.add(it.tagArtist);
+        return FolderOrganizer.mainArtist(a);
+    }
+
+    private String folderAlbum(String key, String albumName) {
+        if (albumName != null && !albumName.isEmpty()) return albumName;
+        AlbumInfo i = albumInfo.get(key);
+        return i != null && !i.title.isEmpty() ? corrector.correct(i.title, NameCorrector.ALBUM) : "Senza titolo";
+    }
+
+    private void updateOrgPreview() {
+        if (txtOrg == null || normalize) return;
+        if (!switchOrg.isChecked()) { txtOrg.setText("Cartelle lasciate come sono"); return; }
+        boolean tree = radioOrg.getCheckedRadioButtonId() != R.id.rb_org_piatto;
+        Map<String, List<BatchTrackItem>> groups = new LinkedHashMap<>();
+        for (BatchTrackItem it : items) {
+            if (!it.selected) continue;
+            List<BatchTrackItem> g = groups.get(it.albumKey);
+            if (g == null) groups.put(it.albumKey, g = new ArrayList<>());
+            g.add(it);
+        }
+        if (groups.isEmpty()) { txtOrg.setText("Nessun album selezionato"); return; }
+        StringBuilder b = new StringBuilder();
+        int n = 0;
+        for (Map.Entry<String, List<BatchTrackItem>> e : groups.entrySet()) {
+            if (n++ == 8) { b.append("… e altri ").append(groups.size() - 8).append(" album"); break; }
+            String key = e.getKey();
+            AlbumInfo info = albumInfo.get(key);
+            String old = info != null ? info.display : displayOf(key);
+            String dest = FolderOrganizer.target(folderArtist(key, e.getValue(), albumArtistFor(key)), folderAlbum(key, albumNameFor(key)), albumYearFor(key), tree);
+            b.append(old).append("\n   → ").append(dest).append("\n");
+        }
+        txtOrg.setText(b.toString().trim());
+    }
+
+    /** Sposta/rinomina la cartella di un album; true se riuscito. Chiamato dal thread di lavoro. */
+    private boolean organizeAlbum(String key, List<BatchTrackItem> list, String albumName, String albumArtist, String year, boolean tree) {
+        String artist = folderArtist(key, list, albumArtist);
+        String album = folderAlbum(key, albumName);
+        boolean ok = true;
+        List<BatchTrackItem> media = new ArrayList<>(), docs = new ArrayList<>();
+        for (BatchTrackItem it : list) (MediaWrite.isMedia(it.uri) ? media : docs).add(it);
+        if (!media.isEmpty()) {
+            String rel = FolderOrganizer.mediaRoot(this, media.get(0).uri) + FolderOrganizer.target(artist, album, year, tree) + "/";
+            for (BatchTrackItem it : media) if (!FolderOrganizer.moveMedia(this, it.uri, rel)) ok = false;
+        }
+        if (!docs.isEmpty()) {
+            if (key.isEmpty()) return false;
+            FolderOrganizer.TreeResult r = FolderOrganizer.organizeTree(this, docs.get(0).uri, key, artist, album, year, tree);
+            if (!r.ok) ok = false;
+            else for (BatchTrackItem it : docs) {
+                Uri u = FolderOrganizer.childUri(it.uri, r.folderId, it.originalName);
+                if (u != null) it.uri = u;
+            }
+        }
+        return ok;
+    }
+
     // ------------------------------------------------------------------ correzione dei nomi
     private final NameCorrector corrector = new NameCorrector();
     private TextView txtFix;
@@ -1283,17 +1397,20 @@ public class AlbumBatchActivity extends Activity {
     private void setupCorrection() {
         txtFix = findViewById(R.id.txt_fix_riepilogo);
         btnFixOnline = findViewById(R.id.btn_fix_online);
-        Switch sSplit = findViewById(R.id.switch_fix_split), sAcc = findViewById(R.id.switch_fix_accenti), sSim = findViewById(R.id.switch_fix_simili);
+        Switch sSplit = findViewById(R.id.switch_fix_split), sAcc = findViewById(R.id.switch_fix_accenti), sSim = findViewById(R.id.switch_fix_simili),
+                sClean = findViewById(R.id.switch_fix_pulizia);
         android.widget.CompoundButton.OnCheckedChangeListener l = (b, c) -> {
             corrector.split = sSplit.isChecked();
             corrector.accents = sAcc.isChecked();
             corrector.library = sSim.isChecked();
+            corrector.clean = sClean.isChecked();
             corrector.invalidate();
             refreshNames();
         };
         sSplit.setOnCheckedChangeListener(l);
         sAcc.setOnCheckedChangeListener(l);
         sSim.setOnCheckedChangeListener(l);
+        sClean.setOnCheckedChangeListener(l);
         findViewById(R.id.btn_fix_rivedi).setOnClickListener(v -> reviewCorrections());
         btnFixOnline.setOnClickListener(v -> {
             if (webFixRunning) { webFixStop = true; return; }
@@ -1313,6 +1430,7 @@ public class AlbumBatchActivity extends Activity {
         updateProposedNames();
         adapter.notifyDataSetChanged();
         updateFixSummary();
+        updateOrgPreview();
         if (step == 3) updateSummary();
     }
 
@@ -1343,16 +1461,17 @@ public class AlbumBatchActivity extends Activity {
     private void updateFixSummary() {
         if (txtFix == null || webFixRunning) return;
         if (!corrector.ready()) { txtFix.setText("Caricamento dizionari…"); return; }
-        int dict = 0, lib = 0, web = 0, off = 0;
+        int dict = 0, lib = 0, web = 0, cln = 0, off = 0;
         for (NameCorrector.Change c : corrector.changesFor(namesInUse())) {
             if (corrector.rejected(c)) { off++; continue; }
-            if (NameCorrector.SRC_WEB.equals(c.source)) web++;
-            else if (NameCorrector.SRC_LIB.equals(c.source)) lib++;
-            else dict++;
+            if (c.source.contains(NameCorrector.SRC_WEB)) web++;
+            else if (c.source.contains(NameCorrector.SRC_LIB)) lib++;
+            else if (c.source.contains(NameCorrector.SRC_DICT)) dict++;
+            else cln++;
         }
-        int tot = dict + lib + web;
+        int tot = dict + lib + web + cln;
         String t = tot == 0 ? "Nessun nome da correggere" : tot + (tot == 1 ? " correzione" : " correzioni") + ": "
-                + dict + " dal dizionario • " + lib + " dalla libreria • " + web + " online";
+                + dict + " dal dizionario • " + lib + " dalla libreria • " + web + " online • " + cln + " solo pulizia";
         if (off > 0) t += " (" + off + " escluse)";
         if (!corrector.libraryReady()) t += "\nIndice della libreria in preparazione…";
         txtFix.setText(t + "\nI nomi corretti sovrascrivono quelli dei file" + (normalize ? " dei master" : switchTag.isChecked() ? " e i tag" : ""));

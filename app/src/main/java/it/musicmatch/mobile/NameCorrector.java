@@ -22,7 +22,7 @@ import java.util.Set;
 public final class NameCorrector {
 
     public static final int TITLE = 0, ARTIST = 1, ALBUM = 2;
-    public static final String SRC_DICT = "dizionario", SRC_LIB = "libreria", SRC_WEB = "online";
+    public static final String SRC_DICT = "dizionario", SRC_LIB = "libreria", SRC_WEB = "online", SRC_CLEAN = "pulizia";
 
     public static final class Change {
         public final int kind;
@@ -31,7 +31,7 @@ public final class NameCorrector {
         public String key() { return kind + "|" + from; }
     }
 
-    public volatile boolean split = true, accents = true, library = true;
+    public volatile boolean split = true, accents = true, library = true, clean = true;
     private volatile NameFixer fixer;
     private volatile List<Map<String, String>> libIndex;
     private final Map<String, String> web = new HashMap<>();
@@ -117,6 +117,14 @@ public final class NameCorrector {
         String w;
         synchronized (this) { w = web.get(kind + "|" + s); }
         if (w != null && !w.equals(s)) return new Change(kind, s, w, SRC_WEB);
+        // prima si tolgono i riferimenti superflui, poi si confronta e si corregge il nome pulito
+        String base = clean ? NameFixer.cleanRefs(s) : s;
+        Change c = correctOnly(base, kind);
+        if (c == null) return base.equals(s) ? null : new Change(kind, s, base, SRC_CLEAN);
+        return new Change(kind, s, c.to, base.equals(s) ? c.source : SRC_CLEAN + " + " + c.source);
+    }
+
+    private Change correctOnly(String s, int kind) {
         List<Map<String, String>> idx = libIndex;
         if (library && idx != null) {
             String key = SmartText.key(s);
@@ -154,7 +162,7 @@ public final class NameCorrector {
         if (t.indexOf(' ') < 0 && t.length() >= 8) return true;
         if (t.equals(t.toLowerCase(Locale.ITALY)) || t.equals(t.toUpperCase(Locale.ITALY))) return true;
         Change c = change(t, TITLE);
-        return c != null && SRC_DICT.equals(c.source);
+        return c != null && c.source.contains(SRC_DICT);
     }
 
     /** Tutte le correzioni proposte per un insieme di nomi, senza ripetizioni. */

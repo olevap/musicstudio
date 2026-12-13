@@ -566,6 +566,17 @@
                         android:textColor="#F0F4F8"
                         android:textSize="12sp" />
 
+                    <Switch
+                        android:id="@+id/switch_fix_pulizia"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:checked="true"
+                        android:text="Elimina i riferimenti superflui da titoli e cartelle (320 kbps, [FLAC], Remastered, Official Video, siti web…)"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
                     <TextView
                         android:id="@+id/txt_fix_riepilogo"
                         android:layout_width="match_parent"
@@ -604,6 +615,86 @@
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- Organizza: cartelle per artista e album, nomi puliti -->
+                <LinearLayout
+                    android:id="@+id/card_organizza"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_dsp"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.05"
+                        android:text="ORGANIZZA CARTELLE"
+                        android:textColor="#FF5A52"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <Switch
+                        android:id="@+id/switch_org_cartelle"
+                        style="@style/DspSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:checked="true"
+                        android:text="Rinomina e riordina le cartelle degli album: prima l'artista, poi l'album"
+                        android:textColor="#F0F4F8"
+                        android:textSize="12sp" />
+
+                    <RadioGroup
+                        android:id="@+id/radio_org"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rb_org_albero"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="#FF5A52"
+                            android:checked="true"
+                            android:text="Artista / Album (Anno)  — una cartella per artista"
+                            android:textColor="#F0F4F8"
+                            android:textSize="12sp" />
+
+                        <RadioButton
+                            android:id="@+id/rb_org_piatto"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:buttonTint="#FF5A52"
+                            android:text="Artista - Album (Anno)  — una cartella per album"
+                            android:textColor="#F0F4F8"
+                            android:textSize="12sp" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:id="@+id/txt_org_anteprima"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_inner_dsp"
+                        android:fontFamily="monospace"
+                        android:padding="8dp"
+                        android:textColor="#C9D3DD"
+                        android:textSize="10.5sp" />
+
+                    <Button
+                        android:id="@+id/btn_organizza"
+                        style="@style/DspButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/btn_dsp_red"
+                        android:text="▶ ORGANIZZA"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
