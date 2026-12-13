@@ -14,6 +14,8 @@ JOBS="$(nproc)"
 TC="$NDK/build/cmake/android.toolchain.cmake"
 LLVM="$NDK/toolchains/llvm/prebuilt/linux-x86_64"
 mkdir -p "$SRC" "$WORK" "$OUT"
+# FFmpeg: ogni funzione nella propria sezione, così il linker dell'app scarta quelle non usate (l'NDK lo fa già per le librerie CMake)
+SECTIONS="-ffunction-sections -fdata-sections"
 
 fetch() { # url dir
   local url="$1" dir="$2"
@@ -61,7 +63,7 @@ build_ffmpeg() {
       --enable-demuxer=mp3,mov,flac,ogg,wav,aiff,ape,asf,wv,matroska,aac,ac3,eac3,dts,tta,mpc,mpc8,dsf,caf,w64,au,amr,tak,xwma,truehd \
       --enable-decoder=mp3,mp3float,mp2,mp2float,aac,aac_latm,alac,flac,vorbis,opus,wmav1,wmav2,wmapro,wmalossless,ape,wavpack,ac3,eac3,dca,tta,mpc7,mpc8,dsd_lsbf,dsd_msbf,dsd_lsbf_planar,dsd_msbf_planar,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_u8,pcm_alaw,pcm_mulaw,amrnb,amrwb,truehd,mlp,tak \
       --enable-parser=mpegaudio,aac,aac_latm,flac,vorbis,opus,ac3,dca,mlp,tak \
-      --extra-cflags="-O2 -fPIC" $EXTRA > "$WORK/ffmpeg-$ABI.configure.log" 2>&1 ) || { tail -60 "$WORK/ffmpeg-$ABI.configure.log"; tail -60 "$B/ffbuild/config.log" || true; return 1; }
+      --extra-cflags="-O2 -fPIC $SECTIONS" $EXTRA > "$WORK/ffmpeg-$ABI.configure.log" 2>&1 ) || { tail -60 "$WORK/ffmpeg-$ABI.configure.log"; tail -60 "$B/ffbuild/config.log" || true; return 1; }
   ( cd "$B" && make -j "$JOBS" > "$WORK/ffmpeg-$ABI.build.log" 2>&1 && make install > /dev/null ) || { tail -80 "$WORK/ffmpeg-$ABI.build.log"; return 1; }
   rm -rf "$B"
 }

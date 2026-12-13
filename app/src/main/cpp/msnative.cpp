@@ -114,9 +114,13 @@ Java_it_musicmatch_mobile_NativeLib_decode(JNIEnv* env, jclass, jint fd, jobject
     std::vector<float> out;
 
     if (avformat_open_input(&fmt, nullptr, nullptr, nullptr) < 0) { fmt = nullptr; err = "formato non riconosciuto"; goto done; }
+    // file audio: bastano pochi dati per riconoscere il flusso (l'analisi completa rallenta l'apertura)
+    fmt->max_analyze_duration = 2 * AV_TIME_BASE;
     if (avformat_find_stream_info(fmt, nullptr) < 0) { err = "informazioni del flusso non leggibili"; goto done; }
     si = av_find_best_stream(fmt, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
     if (si < 0) { err = "nessuna traccia audio"; goto done; }
+    // copertine, video e altre tracce non vengono nemmeno lette
+    for (unsigned i = 0; i < fmt->nb_streams; i++) if ((int) i != si) fmt->streams[i]->discard = AVDISCARD_ALL;
     {
         AVStream* st = fmt->streams[si];
         const AVCodec* dec = avcodec_find_decoder(st->codecpar->codec_id);
@@ -140,27 +144,49 @@ Java_it_musicmatch_mobile_NativeLib_decode(JNIEnv* env, jclass, jint fd, jobject
     pkt = av_packet_alloc();
     fr = av_frame_alloc();
     {
-        auto emit = [&](AVFrame* f) -> bool {
-            int inSamples = f ? f->nb_samples : 0;
-            int maxOut = swr_get_out_samples(swr, inSamples);
-            if (maxOut <= 0) return true;
-            out.resize((size_t) maxOut * channels);
-            uint8_t* o = (uint8_t*) out.data();
-            int got = swr_convert(swr, &o, maxOut, f ? (const uint8_t* const*) f->extended_data : nullptr, inSamples);
-            if (got <= 0) return true;
-            int n = got * channels;
+        // il PCM va a Java a blocchi di ~8k frame: molte meno chiamate JNI che un frame del codec alla volta
+        const int BATCH = 8192;
+        const bool packedFloat = cc->sample_fmt == AV_SAMPLE_FMT_FLT;
+        std::vector<float> batch;
+        batch.reserve((size_t) (BATCH + 4096) * channels);
+        arr = env->NewFloatArray((BATCH + 4096) * channels);
+        arrLen = arr ? (BATCH + 4096) * channels : 0;
+        if (!arr) { err = "memoria insufficiente"; goto done; }
+        auto flush = [&]() -> bool {
+            int n = (int) batch.size();
+            if (n == 0) return true;
             if (n > arrLen) {
-                if (arr) env->DeleteLocalRef(arr);
+                env->DeleteLocalRef(arr);
                 arr = env->NewFloatArray(n);
                 arrLen = n;
                 if (!arr) return false;
             }
-            env->SetFloatArrayRegion(arr, 0, n, out.data());
-            jboolean ok = env->CallBooleanMethod(sink, mPcm, arr, got);
+            int frames = n / channels;
+            env->SetFloatArrayRegion(arr, 0, n, batch.data());
+            batch.clear();
+            jboolean ok = env->CallBooleanMethod(sink, mPcm, arr, frames);
             if (env->ExceptionCheck()) return false;
-            framesOut += got;
+            framesOut += frames;
             if (limit > 0 && framesOut >= limit) return false;
             return ok;
+        };
+        auto emit = [&](AVFrame* f) -> bool {
+            if (f && packedFloat && f->ch_layout.nb_channels == channels && swr_get_delay(swr, rate) == 0) {
+                // già float interlacciato: copia diretta, senza conversione
+                const float* src = (const float*) f->data[0];
+                batch.insert(batch.end(), src, src + (size_t) f->nb_samples * channels);
+            } else {
+                int inSamples = f ? f->nb_samples : 0;
+                int maxOut = swr_get_out_samples(swr, inSamples);
+                if (maxOut > 0) {
+                    out.resize((size_t) maxOut * channels);
+                    uint8_t* o = (uint8_t*) out.data();
+                    int got = swr_convert(swr, &o, maxOut, f ? (const uint8_t* const*) f->extended_data : nullptr, inSamples);
+                    if (got > 0) batch.insert(batch.end(), out.begin(), out.begin() + (size_t) got * channels);
+                }
+            }
+            if (!f || (int) (batch.size() / channels) >= BATCH) return flush();
+            return true;
         };
         bool go = true;
         while (go && av_read_frame(fmt, pkt) >= 0) {

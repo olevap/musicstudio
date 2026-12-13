@@ -170,7 +170,7 @@ public class AlbumBatchActivity extends Activity {
     private String[] STEP_HINTS = {"Scegli la musica", "Controlla i brani e la selezione", "Imposta nomi e tag", "Avvia la rinomina"};
     private final Map<String, BatchTrackItem> byUri = new HashMap<>();
     private long lastResultId = 0;
-    private String currentMeasured = null;
+    private java.util.Set<String> currentMeasured = new java.util.HashSet<>();
     private boolean notifyAsked = false;
     private Switch switchTag, switchWeb;
 
@@ -298,12 +298,18 @@ public class AlbumBatchActivity extends Activity {
                 }
                 changed = true;
             }
-            String cur = db.status("current");
-            if (cur == null ? currentMeasured != null : !cur.equals(currentMeasured)) {
-                BatchTrackItem old = currentMeasured == null ? null : byUri.get(currentMeasured);
-                if (old != null && old.state == ST_MEAS) old.state = ST_WAIT;
-                BatchTrackItem now = cur == null ? null : byUri.get(cur);
-                if (now != null && Double.isNaN(now.measuredLufs)) now.state = ST_MEAS;
+            // brani in misura adesso (più di uno: la misura è parallela)
+            java.util.Set<String> cur = new java.util.HashSet<>(MeasureService.lines(db.status("current")));
+            if (!cur.equals(currentMeasured)) {
+                for (String u : currentMeasured) {
+                    if (cur.contains(u)) continue;
+                    BatchTrackItem old = byUri.get(u);
+                    if (old != null && old.state == ST_MEAS) old.state = ST_WAIT;
+                }
+                for (String u : cur) {
+                    BatchTrackItem now = byUri.get(u);
+                    if (now != null && Double.isNaN(now.measuredLufs)) now.state = ST_MEAS;
+                }
                 currentMeasured = cur;
                 changed = true;
             }
@@ -458,7 +464,7 @@ public class AlbumBatchActivity extends Activity {
                 MeasureService.stop(this);
                 MeasureDb.get(this).clearJob();
                 lastResultId = 0;
-                currentMeasured = null;
+                currentMeasured = new java.util.HashSet<>();
             }
             byUri.clear();
             items.clear();

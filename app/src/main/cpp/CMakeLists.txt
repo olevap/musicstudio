@@ -18,3 +18,6 @@ endforeach()
 target_link_libraries(msnative dep_avformat dep_avcodec dep_swresample dep_avutil dep_mp3lame dep_FLAC dep_tag dep_chromaprint log m)
 # pagine da 16 KB (Android 15+)
 target_link_options(msnative PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--exclude-libs,ALL")
+# anche nella build di debug il codice nativo è ottimizzato; si scartano funzioni e dati non usati
+target_compile_options(msnative PRIVATE -O2 -fvisibility=hidden -ffunction-sections -fdata-sections)
+target_link_options(msnative PRIVATE "-Wl,--gc-sections" "-Wl,--icf=safe" "-Wl,-O2")

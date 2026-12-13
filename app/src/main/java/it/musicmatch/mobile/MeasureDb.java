@@ -87,6 +87,16 @@ final class MeasureDb extends SQLiteOpenHelper {
         }
     }
 
+    /** Tutti gli indirizzi già misurati (una sola query invece di una per brano). */
+    java.util.Set<String> resultUris() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (Cursor c = getReadableDatabase().query("r", new String[]{"uri"}, null, null, null, null, null)) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
     List<Row> results(long sinceId) {
         List<Row> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().query("r", new String[]{"id", "uri", "v", "err"}, "id>?", new String[]{String.valueOf(sinceId)}, null, null, "id")) {

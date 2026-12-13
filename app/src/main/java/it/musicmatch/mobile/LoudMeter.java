@@ -23,14 +23,23 @@ public final class LoudMeter {
     static final int TAPS = 12, PHASES = 4;
     static final double[][] TP = new double[PHASES][TAPS];
 
+    /** Guadagno massimo del sovracampionatore: |interpolato| <= TP_GAIN * max|campioni della finestra|. */
+    static final double TP_GAIN;
+
     static {
-        for (int p = 1; p < PHASES; p++)
+        double g = 0;
+        for (int p = 1; p < PHASES; p++) {
+            double sum = 0;
             for (int i = 0; i < TAPS; i++) {
                 double t = i - (TAPS / 2 - 1) - p / (double) PHASES;
                 double sinc = Math.abs(t) < 1e-9 ? 1 : Math.sin(Math.PI * t) / (Math.PI * t);
                 double w = 0.5 * (1 + Math.cos(Math.PI * t / (TAPS / 2 + .5)));
                 TP[p][i] = sinc * w;
+                sum += Math.abs(TP[p][i]);
             }
+            g = Math.max(g, sum);
+        }
+        TP_GAIN = g * 1.000001;
     }
 
     final int fs, ch, subLen;
@@ -46,6 +55,7 @@ public final class LoudMeter {
     float[] peaks = new float[256];
     int nSubs;
     final double[][] hist;
+    final int[] tpLeft;
     int hpos;
 
     public LoudMeter(int sampleRate, int channels) {
@@ -74,10 +84,28 @@ public final class LoudMeter {
         c2 = (1 - k / q + k * k) / e0;
         s1 = new double[ch]; s2 = new double[ch]; r1 = new double[ch]; r2 = new double[ch];
         hist = new double[ch][TAPS * 2];
+        tpLeft = new int[ch];
     }
 
-    /** Aggiunge campioni float interlacciati (-1..1). */
+    /**
+     * Aggiunge campioni float interlacciati (-1..1).
+     * Il picco reale si calcola solo dove può superare il massimo già trovato: un campione
+     * sotto soglia (picco reale / guadagno del filtro) non può generare un interpolato più alto,
+     * quindi il risultato è identico al calcolo completo ma molto più rapido.
+     */
     public void push(float[] x, int n) {
+        final int ch = this.ch;
+        final double b0 = this.b0, b1 = this.b1, b2 = this.b2, a1 = this.a1, a2 = this.a2;
+        final double d0 = this.d0, d1 = this.d1, d2 = this.d2, c1 = this.c1, c2 = this.c2;
+        final double[] s1 = this.s1, s2 = this.s2, r1 = this.r1, r2 = this.r2, weight = this.weight;
+        final int[] tpLeft = this.tpLeft;
+        final double[][] hist = this.hist, tp = TP;
+        double peak = this.peak, truePk = this.truePk, subSum = this.subSum;
+        double thr = truePk / TP_GAIN;
+        float subPeak = this.subPeak;
+        long clipped = this.clipped;
+        int hpos = this.hpos, subCount = this.subCount;
+        final int subLen = this.subLen;
         for (int f = 0; f < n; f++) {
             double e = 0;
             int base = f * ch;
@@ -91,14 +119,18 @@ public final class LoudMeter {
                 double[] hh = hist[c];
                 hh[hpos] = v;
                 hh[hpos + TAPS] = v;
-                if (av * 1.0 > truePk) truePk = av;
-                int start = hpos + 1;
-                for (int p = 1; p < PHASES; p++) {
-                    double[] t = TP[p];
-                    double y = 0;
-                    for (int i = 0; i < TAPS; i++) y += hh[start + i] * t[i];
-                    y = Math.abs(y);
-                    if (y > truePk) truePk = y;
+                if (av > thr) tpLeft[c] = TAPS;
+                if (av > truePk) { truePk = av; thr = truePk / TP_GAIN; }
+                if (tpLeft[c] > 0) {
+                    tpLeft[c]--;
+                    int start = hpos + 1;
+                    for (int p = 1; p < PHASES; p++) {
+                        double[] t = tp[p];
+                        double y = 0;
+                        for (int i = 0; i < TAPS; i++) y += hh[start + i] * t[i];
+                        y = Math.abs(y);
+                        if (y > truePk) { truePk = y; thr = truePk / TP_GAIN; }
+                    }
                 }
                 // filtri K
                 double y1 = b0 * v + s1[c];
@@ -109,11 +141,26 @@ public final class LoudMeter {
                 r2[c] = d2 * y1 - c2 * y2;
                 e += weight[c] * y2 * y2;
             }
-            hpos = (hpos + 1) % TAPS;
+            if (++hpos == TAPS) hpos = 0;
             subSum += e;
-            frames++;
-            if (++subCount == subLen) closeSub();
+            if (++subCount == subLen) {
+                this.subSum = subSum;
+                this.subPeak = subPeak;
+                this.subCount = subCount;
+                closeSub();
+                subSum = 0;
+                subPeak = 0;
+                subCount = 0;
+            }
         }
+        frames += n;
+        this.peak = peak;
+        this.truePk = truePk;
+        this.subSum = subSum;
+        this.subPeak = subPeak;
+        this.clipped = clipped;
+        this.hpos = hpos;
+        this.subCount = subCount;
     }
 
     void closeSub() {

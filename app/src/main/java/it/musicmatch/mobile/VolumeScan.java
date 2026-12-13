@@ -212,6 +212,7 @@ public final class VolumeScan {
             boolean eos = false, done = false, announced = false;
             int encoding = 2, ch = 1, idle = 0;
             float[] buf = new float[0];
+            short[] sbuf = new short[0];
             float last = -1;
             while (!done) {
                 if (!eos) {
@@ -247,7 +248,12 @@ public final class VolumeScan {
                     int n = encoding == 4 ? info.size / 4 : info.size / 2;
                     if (buf.length < n) buf = new float[n];
                     if (encoding == 4) b.asFloatBuffer().get(buf, 0, n);
-                    else for (int k = 0; k < n; k++) buf[k] = b.getShort() / 32768f;
+                    else {
+                        // lettura in blocco: molto più rapida di getShort() campione per campione
+                        if (sbuf.length < n) sbuf = new short[n];
+                        b.asShortBuffer().get(sbuf, 0, n);
+                        for (int k = 0; k < n; k++) buf[k] = sbuf[k] * (1f / 32768f);
+                    }
                     int frames = n / ch;
                     if (frames > 0) out.frames(buf, frames);
                 }

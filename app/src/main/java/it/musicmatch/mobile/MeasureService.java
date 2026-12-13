@@ -17,8 +17,12 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Misura LUFS in un processo separato (":misura"), un brano alla volta e a bassa priorità.
@@ -81,35 +85,118 @@ public class MeasureService extends Service {
         return START_STICKY;
     }
 
+    // ------------------------------------------------------------------ lavoro
+    private final Object lock = new Object();
+    private final ArrayDeque<String> pending = new ArrayDeque<>();
+    private final Set<String> done = new HashSet<>();
+    private final LinkedHashSet<String> working = new LinkedHashSet<>();
+    private long queueStamp = -1;
+    private int queueTotal;
+    private long lastNotify;
+
+    /** Thread di misura: metà dei core, da 1 a 3 (decodifica e filtri sono indipendenti per brano). */
+    static int workers() {
+        return Math.max(1, Math.min(3, Runtime.getRuntime().availableProcessors() / 2));
+    }
+
     private void work() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         MeasureDb db = MeasureDb.get(this);
-        // ripresa dopo un arresto: il brano che si stava misurando è quello che l'ha causato
-        String crashed = db.status("current");
-        if (crashed != null && !db.hasResult(crashed)) db.putResult(crashed, null, "File non leggibile: il decodificatore si è arrestato");
+        // ripresa dopo un arresto: i brani "in corso" sono i sospetti
+        List<String> crashed = new ArrayList<>();
+        for (String u : lines(db.status("current"))) if (!db.hasResult(u)) crashed.add(u);
         db.setStatus("current", null);
-        int done = 0;
+        List<String> suspects = lines(db.status("suspects"));
+        if (crashed.size() == 1) {
+            // un solo brano in corso: è sicuramente quello che ha fatto arrestare il decodificatore
+            db.putResult(crashed.get(0), null, "File non leggibile: il decodificatore si è arrestato");
+        } else if (crashed.size() > 1) {
+            // più brani in parallelo: si rimisurano da soli, uno alla volta, per trovare il colpevole
+            for (String u : crashed) if (!suspects.contains(u)) suspects.add(u);
+            db.setStatus("suspects", String.join("\n", suspects));
+        }
+        synchronized (lock) { done.addAll(db.resultUris()); }
+        for (String u : suspects) {
+            if (stop) break;
+            synchronized (lock) { if (done.contains(u)) continue; }
+            measure(db, u);
+        }
+        db.setStatus("suspects", null);
+
+        int n = workers();
         while (!stop) {
-            List<String> queue = readQueue();
-            String next = null;
-            int total = queue.size(), measured = 0;
-            for (String u : queue) {
-                if (db.hasResult(u)) measured++;
-                else if (next == null) next = u;
+            Thread[] pool = new Thread[n - 1];
+            for (int k = 0; k < pool.length; k++) {
+                pool[k] = new Thread(() -> {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                    loop(db);
+                }, "misura-lufs-" + (k + 2));
+                pool[k].start();
             }
-            if (next == null) break;
-            if (done++ % 3 == 0) goForeground("Misura LUFS " + measured + " / " + total, measured, total);
-            db.setStatus("current", next);
-            try {
-                VolumeScan.ScanResult r = VolumeScan.analyze(this, Uri.parse(next));
-                db.putResult(next, r.encode(), null);
-            } catch (Throwable t) {
-                db.putResult(next, null, t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
-            }
-            db.setStatus("current", null);
+            loop(db);
+            for (Thread t : pool) try { t.join(); } catch (InterruptedException ignored) {}
+            // una nuova coda può essere arrivata mentre i thread finivano
+            synchronized (lock) { queueStamp = -1; }
+            String more = stop ? null : next();
+            if (more == null) break;
+            measure(db, more);
         }
         stopForegroundCompat();
         stopSelf();
+    }
+
+    private void loop(MeasureDb db) {
+        String u;
+        while (!stop && (u = next()) != null) measure(db, u);
+    }
+
+    private void measure(MeasureDb db, String u) {
+        synchronized (lock) {
+            working.add(u);
+            db.setStatus("current", String.join("\n", working));
+        }
+        try {
+            VolumeScan.ScanResult r = VolumeScan.analyze(this, Uri.parse(u));
+            db.putResult(u, r.encode(), null);
+        } catch (Throwable t) {
+            db.putResult(u, null, t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+        }
+        synchronized (lock) {
+            working.remove(u);
+            done.add(u);
+            db.setStatus("current", working.isEmpty() ? null : String.join("\n", working));
+        }
+    }
+
+    /** Prossimo brano da misurare; la coda si rilegge solo se il file è cambiato. */
+    private String next() {
+        int measured, total;
+        String u;
+        synchronized (lock) {
+            File q = queueFile(this);
+            long stamp = q.exists() ? q.lastModified() ^ q.length() : 0;
+            if (stamp != queueStamp) {
+                queueStamp = stamp;
+                List<String> queue = readQueue();
+                queueTotal = queue.size();
+                pending.clear();
+                for (String x : queue) if (!done.contains(x) && !working.contains(x)) pending.add(x);
+            }
+            u = pending.poll();
+            total = queueTotal;
+            measured = Math.max(0, total - pending.size() - working.size() - (u == null ? 0 : 1));
+            long now = System.currentTimeMillis();
+            if (u != null && now - lastNotify < 1000) return u;
+            lastNotify = now;
+        }
+        if (u != null) goForeground("Misura LUFS " + measured + " / " + total, measured, total);
+        return u;
+    }
+
+    static List<String> lines(String v) {
+        List<String> out = new ArrayList<>();
+        if (v != null) for (String l : v.split("\n")) if (!l.trim().isEmpty()) out.add(l.trim());
+        return out;
     }
 
     private List<String> readQueue() {

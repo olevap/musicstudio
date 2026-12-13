@@ -51,6 +51,7 @@ public final class AudioExportEngine {
         private LoudMeter.Limiter limiter;
         private Biquad[] eq;
         private float[] in = new float[0], out = new float[0];
+        private short[] pcm = new short[0];
 
         public GainLimiterAudioProcessor(double gainDb, double truePeakMaxDb, boolean limiterActive, int eqPreset) {
             this.linearGain = (float) Math.pow(10.0, gainDb / 20.0);
@@ -97,10 +98,13 @@ public final class AudioExportEngine {
             if (samples == 0) return;
             int frames = samples / channels;
             if (in.length < samples) { in = new float[samples]; out = new float[samples]; }
-            inputBuffer.order(ByteOrder.LITTLE_ENDIAN);
-            for (int i = 0; i < frames * channels; i++) in[i] = inputBuffer.getShort() * (1f / 32768f);
-            // eventuali byte residui non allineati al frame
-            while (inputBuffer.remaining() > 0) inputBuffer.get();
+            int count = frames * channels;
+            if (pcm.length < Math.max(count, samples)) pcm = new short[Math.max(count, samples)];
+            // lettura in blocco (molto più rapida di getShort() per campione)
+            inputBuffer.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm, 0, count);
+            for (int i = 0; i < count; i++) in[i] = pcm[i] * (1f / 32768f);
+            // consumati anche gli eventuali byte residui non allineati al frame
+            inputBuffer.position(inputBuffer.limit());
             if (eq != null) for (Biquad b : eq) b.process(in, frames);
             for (int i = 0; i < frames * channels; i++) in[i] *= linearGain;
             int n;
@@ -119,12 +123,16 @@ public final class AudioExportEngine {
 
         private void write(float[] y, int frames) {
             if (frames <= 0) return;
-            ByteBuffer o = replaceOutputBuffer(frames * channels * 2);
-            for (int i = 0; i < frames * channels; i++) {
+            int count = frames * channels;
+            if (pcm.length < count) pcm = new short[count];
+            for (int i = 0; i < count; i++) {
                 float v = y[i];
                 if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
-                o.putShort((short) Math.round(v * 32767f));
+                pcm[i] = (short) Math.round(v * 32767f);
             }
+            ByteBuffer o = replaceOutputBuffer(count * 2);
+            o.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm, 0, count);
+            o.position(count * 2);
             o.flip();
         }
     }
