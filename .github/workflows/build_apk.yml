@@ -3,6 +3,10 @@ name: Compila MusicStudio APK
 on:
   workflow_dispatch:
   push:
+    # la versione desktop ha il suo pacchetto: non serve ricompilare l'APK
+    paths-ignore:
+      - 'desktop/**'
+      - '.github/workflows/build_deb.yml'
 
 permissions:
   contents: write
