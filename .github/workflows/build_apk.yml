@@ -61,18 +61,18 @@ jobs:
           exit 1
 
       - name: Prepara APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.8.1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk MusicStudio-2.8.2.apk
 
       - name: Carica artefatto APK
         uses: actions/upload-artifact@v4
         with:
-          name: MusicStudio-2.8.1-APK
-          path: MusicStudio-2.8.1.apk
+          name: MusicStudio-2.8.2-APK
+          path: MusicStudio-2.8.2.apk
 
       - name: Pubblica release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v2.8.1-build-${{ github.run_number }}" MusicStudio-2.8.1.apk --target "${{ github.sha }}" --title "MusicStudio 2.8.1 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."
+        run: gh release create "v2.8.2-build-${{ github.run_number }}" MusicStudio-2.8.2.apk --target "${{ github.sha }}" --title "MusicStudio 2.8.2 (build ${{ github.run_number }})" --notes "APK debug compilato da GitHub Actions."
 
       - name: Pubblica i log in caso di errore
         if: failure()

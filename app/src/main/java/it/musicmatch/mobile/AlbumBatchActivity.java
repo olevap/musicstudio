@@ -247,6 +247,7 @@ public class AlbumBatchActivity extends Activity {
         pages[3] = findViewById(R.id.page_avvia);
         adapter = new BatchAdapter();
         listTracce.setAdapter(adapter);
+        mainHandler.postDelayed(ticker, 1000);
         txtLegenda.setTextColor(MUTED);
         if (!OfflineRender.available()) {
             findViewById(R.id.rb_fmt_mp3).setEnabled(false);
@@ -739,6 +740,7 @@ public class AlbumBatchActivity extends Activity {
 
     private void integrate(List<BatchTrackItem> fresh, Map<String, AlbumInfo> infos) {
         endBusy();
+        exported = false;
         albumInfo.putAll(infos);
         for (BatchTrackItem it : fresh) {
             if (!normalize) it.status = "Da rinominare";
@@ -986,6 +988,7 @@ public class AlbumBatchActivity extends Activity {
         for (String key : groups.keySet()) { names.put(key, albumNameFor(key)); artists.put(key, albumArtistFor(key)); years.put(key, albumYearFor(key)); }
 
         running = true;
+        exported = true;
         finished = false;
         cardFinito.setVisibility(View.GONE);
         progRun.setVisibility(View.VISIBLE);
@@ -1257,16 +1260,103 @@ public class AlbumBatchActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------------ righe arancioni degli album
+    static final int ORANGE = 0xFFFF8A00;
+
+    /** Riga di intestazione di un album (sottocartella) con avanzamento e tempi. */
+    static final class AlbumRow {
+        final String key;
+        int total, done, active;
+        long audioMs;
+        AlbumRow(String key) { this.key = key; }
+    }
+
+    /** Inizio e fine (ms) per album nella fase corrente: misura o esportazione. */
+    private final Map<String, long[]> albumTimes = new HashMap<>();
+    private String timesPhase = "";
+
+    /** true dopo un'esportazione: le righe arancioni continuano a mostrarne i tempi. */
+    private boolean exported;
+
+    private String phase() { return running || exported ? "R" : normalize ? "M" : "-"; }
+
+    private boolean timersActive() {
+        if (timesPhase.equals("R") && !running) return false;
+        for (long[] t : albumTimes.values()) if (t[0] > 0 && t[1] == 0) return true;
+        return false;
+    }
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            if (timersActive()) adapter.notifyDataSetChanged();
+            mainHandler.postDelayed(this, 1000);
+        }
+    };
+
+    static String clock(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return s >= 3600 ? String.format(Locale.ITALY, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.ITALY, "%d:%02d", s / 60, s % 60);
+    }
+
     private final class BatchAdapter extends BaseAdapter {
-        @Override public int getCount() { return items.size(); }
-        @Override public Object getItem(int position) { return items.get(position); }
+        private final List<Object> rows = new ArrayList<>();
+
+        /** Ricostruisce l'elenco: una riga arancione per ogni album quando gli album sono più di uno. */
+        private void rebuild() {
+            rows.clear();
+            String ph = phase();
+            if (!ph.equals(timesPhase)) { albumTimes.clear(); timesPhase = ph; }
+            if (albums <= 1) { rows.addAll(items); return; }
+            long now = System.currentTimeMillis();
+            AlbumRow head = null;
+            for (BatchTrackItem it : items) {
+                if (head == null || !head.key.equals(it.albumKey)) {
+                    if (head != null) stamp(head, now);
+                    head = new AlbumRow(it.albumKey);
+                    rows.add(head);
+                }
+                rows.add(it);
+                if (!it.selected) continue;
+                head.total++;
+                head.audioMs += Math.max(0, it.durationMs);
+                int st = it.state;
+                boolean done = ph.equals("M") ? (!Double.isNaN(it.measuredLufs) || st == ST_ERR) : (st == ST_DONE || st == ST_ERR);
+                if (done) head.done++;
+                else if (st == ST_MEAS || st == ST_WORK) head.active++;
+            }
+            if (head != null) stamp(head, now);
+        }
+
+        private void stamp(AlbumRow r, long now) {
+            if (timesPhase.equals("-") && !running) return;
+            long[] t = albumTimes.get(r.key);
+            if (t == null) albumTimes.put(r.key, t = new long[2]);
+            boolean complete = r.total > 0 && r.done >= r.total;
+            boolean live = !timesPhase.equals("R") || running; // esportazione ferma: i tempi si congelano
+            if (live && t[0] == 0 && (r.active > 0 || (r.done > 0 && !complete))) t[0] = now;
+            if (complete && t[0] > 0 && t[1] == 0) t[1] = now;
+            if (!complete) {
+                if (live) t[1] = 0;
+                else if (t[0] > 0 && t[1] == 0) t[1] = now;
+            }
+        }
+
+        @Override public void notifyDataSetChanged() { rebuild(); super.notifyDataSetChanged(); }
+        @Override public int getCount() { return rows.size(); }
+        @Override public Object getItem(int position) { return rows.get(position); }
         @Override public long getItemId(int position) { return position; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int position) { return rows.get(position) instanceof AlbumRow ? 1 : 0; }
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
+            Object o = rows.get(position);
+            if (o instanceof AlbumRow) return albumView((AlbumRow) o, convertView, parent);
             View row = convertView;
             if (row == null) row = LayoutInflater.from(AlbumBatchActivity.this).inflate(R.layout.item_batch_track, parent, false);
-            BatchTrackItem it = items.get(position);
+            BatchTrackItem it = (BatchTrackItem) o;
             CheckBox chk = row.findViewById(R.id.chk_item_select);
             TextView txtOrig = row.findViewById(R.id.txt_item_orig);
             TextView txtNew = row.findViewById(R.id.txt_item_new);
@@ -1281,7 +1371,7 @@ public class AlbumBatchActivity extends Activity {
                 it.selected = isChecked;
                 refreshAll();
             });
-            txtOrig.setText(albums > 1 && !it.albumKey.isEmpty() ? displayOf(it.albumKey) + " • " + it.originalName : it.originalName);
+            txtOrig.setText(it.originalName);
             txtNew.setText("→ " + (normalize ? masterName(it) : it.proposedName));
             txtGain.setText(normalize && !Double.isNaN(it.measuredLufs) ? String.format(Locale.ITALY, "%s • %+.1f dB", it.status, it.computedGainDb) : it.status);
             row.setAlpha(it.selected ? 1f : 0.45f);
@@ -1299,6 +1389,51 @@ public class AlbumBatchActivity extends Activity {
             row.setOnClickListener(v -> chk.setChecked(!chk.isChecked()));
             return row;
         }
+
+        private View albumView(AlbumRow r, View convertView, ViewGroup parent) {
+            View v = convertView;
+            if (v == null) v = LayoutInflater.from(AlbumBatchActivity.this).inflate(R.layout.item_batch_album, parent, false);
+            TextView nome = v.findViewById(R.id.txt_album_nome);
+            TextView conta = v.findViewById(R.id.txt_album_conta);
+            TextView tempi = v.findViewById(R.id.txt_album_tempi);
+            ProgressBar bar = v.findViewById(R.id.prog_album);
+            String name = displayOf(r.key);
+            nome.setText("▸ " + (name.isEmpty() ? "Brani sciolti" : name));
+            conta.setText(r.done + " / " + r.total);
+            bar.setProgress(r.total == 0 ? 0 : (int) (1000L * r.done / r.total));
+
+            String music = r.audioMs > 0 ? " • " + clock(r.audioMs) + " di musica" : "";
+            long[] t = albumTimes.get(r.key);
+            long now = System.currentTimeMillis();
+            boolean measure = timesPhase.equals("M");
+            String verb = measure ? "Misura" : normalize ? "Esportazione" : "Rinomina";
+            String past = measure ? "Misurato" : normalize ? "Esportato" : "Rinominato";
+            String text;
+            if (r.total == 0) text = "Nessun brano selezionato";
+            else if (timesPhase.equals("-")) text = r.total + " brani" + music;
+            else if (t == null || t[0] == 0) text = (r.done >= r.total ? (measure ? "Già misurato" : past) : "In attesa") + " • " + r.total + " brani" + music;
+            else if (t[1] > 0 && r.done < r.total) {
+                text = "Interrotto dopo " + clock(t[1] - t[0]) + " • " + r.done + " di " + r.total + " brani" + music;
+            } else if (t[1] > 0) {
+                long el = t[1] - t[0];
+                text = String.format(Locale.ITALY, "%s in %s • %.1f s a brano%s", past, clock(el), el / 1000.0 / Math.max(1, r.total), music);
+            } else {
+                long el = now - t[0];
+                text = verb + " in corso • " + clock(el) + " trascorsi";
+                if (r.done > 0) text += " • ~" + clock(el * (r.total - r.done) / r.done) + " rimasti";
+            }
+            tempi.setText(text);
+            v.setAlpha(r.total == 0 ? 0.5f : 1f);
+            v.setOnClickListener(x -> {
+                // tocco sulla riga arancione: seleziona o deseleziona tutto l'album
+                if (running) return;
+                boolean all = true;
+                for (BatchTrackItem it : items) if (it.albumKey.equals(r.key) && !it.selected) { all = false; break; }
+                for (BatchTrackItem it : items) if (it.albumKey.equals(r.key)) it.selected = !all;
+                refreshAll();
+            });
+            return v;
+        }
     }
 
     private static void Process_setBackground() {
@@ -1308,6 +1443,7 @@ public class AlbumBatchActivity extends Activity {
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacks(poll);
+        mainHandler.removeCallbacks(ticker);
         if (normalize && isFinishing()) MeasureService.stop(this);
         ioExecutor.shutdownNow();
         batchExecutor.shutdownNow();
