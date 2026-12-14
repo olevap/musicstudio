@@ -110,7 +110,7 @@ def _has_audio_subdirs(folder):
     return False
 
 
-def organize_album(folder, files, root, artist, album, year, tree, whole_album):
+def organize_album(folder, files, root, artist, album, year, tree, whole_album, scan_root=None):
     """Sposta l'album in root/Artista/Album (Anno) (o root/Artista - Album (Anno)).
     Se è la cartella intera dell'album si sposta con copertine e file extra. Restituisce (nuova cartella, {vecchio: nuovo})."""
     target = os.path.join(root, target_rel(artist, album, year, tree))
@@ -138,7 +138,8 @@ def organize_album(folder, files, root, artist, album, year, tree, whole_album):
                     dst = os.path.join(target, n)
                     if not os.path.exists(dst):
                         shutil.move(p, dst)
-    remove_empty_up(folder, root)
+    # le cartelle rimaste vuote si tolgono fino alla cartella aperta (anche se la destinazione è altrove)
+    remove_empty_up(folder, scan_root or root)
     return target, moved
 
 

@@ -4,7 +4,7 @@ Versione desktop di MusicStudio, in Python 3 + GTK 3, con FFmpeg e mutagen.
 
 ## Installazione
 ```
-sudo apt install ./musicstudio-desktop_2.10.1_all.deb
+sudo apt install ./musicstudio-desktop_2.10.2_all.deb
 ```
 Le dipendenze (python3-gi, gir1.2-gtk-3.0, python3-mutagen, ffmpeg) si installano da sole.
 Poi: menu → Audio e video → **MusicStudio**, oppure `musicstudio [cartella]` dal terminale.

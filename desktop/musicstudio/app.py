@@ -1173,7 +1173,8 @@ class MainWindow(Gtk.ApplicationWindow):
                 self._ui(label + "Organizzazione della cartella…")
                 try:
                     whole = all(t.selected for t in al.tracks)
-                    new_folder, moved = organize.organize_album(al.folder, [t.path for t in tracks], dest, artist, album, year, tree, whole)
+                    new_folder, moved = organize.organize_album(al.folder, [t.path for t in tracks], dest, artist, album, year, tree, whole,
+                                                                    self.root)
                     for t in tracks:
                         t.path = moved.get(t.path, t.path)
                         t.name = os.path.basename(t.path)
